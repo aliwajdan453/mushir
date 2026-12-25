@@ -1,8 +1,33 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/design_system/foundations/app_colors.dart';
+import '../core/design_system/components/app_tab_bar.dart';
+import '../core/design_system/foundations/app_icons.dart';
+import '../core/design_system/foundations/app_motion.dart';
 import '../modules/discover/views/discover_page.dart';
 import '../modules/library/views/library_page.dart';
+import '../modules/my_list/views/my_list_page.dart';
+
+const _discoverIndex = 0;
+const _libraryIndex = 1;
+const _myListIndex = 2;
+
+const _tabs = [
+  AppTab(
+    label: 'Discover',
+    icon: AppIcons.discover,
+    activeIcon: AppIcons.discoverFilled,
+  ),
+  AppTab(
+    label: 'Library',
+    icon: AppIcons.library,
+    activeIcon: AppIcons.libraryFilled,
+  ),
+  AppTab(
+    label: 'My List',
+    icon: AppIcons.myList,
+    activeIcon: AppIcons.myListFilled,
+  ),
+];
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -12,42 +37,71 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  final _libraryScroll = ScrollController();
+  final _myListScroll = ScrollController();
+  int _index = _discoverIndex;
+
+  @override
+  void dispose() {
+    _libraryScroll.dispose();
+    _myListScroll.dispose();
+    super.dispose();
+  }
+
+  void _openLibrary() => setState(() => _index = _libraryIndex);
+
+  ScrollController? get _visibleScroll => switch (_index) {
+    _libraryIndex => _libraryScroll,
+    _myListIndex => _myListScroll,
+    _ => null,
+  };
+
+  void _onTab(int next) {
+    if (next == _index) _scrollToTop(_visibleScroll);
+    setState(() => _index = next);
+  }
+
+  void _scrollToTop(ScrollController? scroll) {
+    if (scroll == null || !scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(0);
+      return;
+    }
+    scroll.animateTo(0, duration: AppMotion.medium, curve: AppMotion.curve);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // The Scaffold's status bar tap scrolls the visible scrollable tab only.
+    final scaffold = Scaffold(
+      extendBody: true,
+      resizeToAvoidBottomInset: _index != _discoverIndex,
       body: IndexedStack(
         index: _index,
         children: [
-          DiscoverPage(onOpenLibrary: () => setState(() => _index = 1)),
-          const LibraryPage(),
+          PrimaryScrollController.none(
+            child: DiscoverPage(onOpenLibrary: _openLibrary),
+          ),
+          PrimaryScrollController(
+            controller: _libraryScroll,
+            child: const LibraryPage(),
+          ),
+          PrimaryScrollController(
+            controller: _myListScroll,
+            child: const MyListPage(),
+          ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.hairline, width: 0.5),
-          ),
-        ),
-        child: NavigationBar(
-          key: const ValueKey('home-nav'),
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.style_outlined),
-              selectedIcon: Icon(Icons.style),
-              label: 'Discover',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'Library',
-            ),
-          ],
-        ),
+      bottomNavigationBar: AppTabBar(
+        key: const ValueKey('home-nav'),
+        tabs: _tabs,
+        index: _index,
+        onTap: _onTab,
       ),
     );
+    final visible = _visibleScroll;
+    return visible == null
+        ? PrimaryScrollController.none(child: scaffold)
+        : PrimaryScrollController(controller: visible, child: scaffold);
   }
 }

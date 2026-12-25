@@ -14,8 +14,9 @@ they happen and shown in plain words.
   error, leaves `state` as it is and lets the next scroll try again.
 - Previous results stay visible while a new query loads, so a slow query does
   not blank the screen.
-- A failed action (save a mark, save picks) shows a snack through
-  `showAppSnack` (`lib/core/design_system/components/app_snack.dart`), for
+- A failed action (save a mark, save picks) shows a message (a snackbar on Android, an
+  alert on iOS) through
+  `showAppMessage` (`lib/core/design_system/components/app_message.dart`), for
   example "Could not save that. Try again."
 - An interrupted catalog install is safe: see [CATALOG](CATALOG.md).
 - Raw exceptions are never shown to the user. Copy is written by hand.

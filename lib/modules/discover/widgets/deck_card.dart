@@ -8,43 +8,40 @@ import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/widgets/poster_hero.dart';
 import '../../../shared/titles/widgets/poster_image.dart';
 
-/// One card of the swipe deck. [stamp] is -1..1 (pass .. watched).
+/// One card of the swipe deck; built once per title and decode width.
 class DeckCard extends StatelessWidget {
-  const DeckCard({
+  DeckCard({
     super.key,
     required this.title,
-    required this.width,
-    this.stamp = 0,
-    this.heroTag,
-  });
+    required this.decodeWidth,
+    required this.heroTag,
+  }) : meta = _metaOf(title);
 
   final TitleView title;
-  final double width;
-  final double stamp;
-  final Object? heroTag;
+  final double decodeWidth;
+  final Object heroTag;
+  final String meta;
+
+  static String _metaOf(TitleView title) => [
+    ?yearLabel(title.releaseDate, title.year),
+    if (title.voteAverage != null && title.voteAverage! > 0)
+      title.voteAverage!.toStringAsFixed(1),
+  ].join('  ·  ');
 
   @override
   Widget build(BuildContext context) {
-    final meta = [
-      ?yearLabel(title.releaseDate, title.year),
-      if (title.voteAverage != null && title.voteAverage! > 0)
-        title.voteAverage!.toStringAsFixed(1),
-    ].join('  ·  ');
-    Widget poster = PosterImage(
-      path: title.posterPath,
-      title: title.title,
-      size: PosterSize.w500,
-      cacheWidth: width,
-      radius: 0,
+    final poster = PosterHero(
+      tag: heroTag,
+      radius: AppRadius.deck,
+      keepInPlace: true,
+      child: PosterImage(
+        path: title.posterPath,
+        title: title.title,
+        size: PosterSize.w500,
+        cacheWidth: decodeWidth,
+        radius: 0,
+      ),
     );
-    if (heroTag != null) {
-      poster = PosterHero(
-        tag: heroTag!,
-        radius: AppRadius.deck,
-        keepInPlace: true,
-        child: poster,
-      );
-    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -58,89 +55,80 @@ class DeckCard extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.deck),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            poster,
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.deckCaptionScrimStart,
-                    AppColors.deckCaptionScrimEnd,
-                  ],
-                  stops: [0.6, 1],
-                ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          poster,
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.deck)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.deckCaptionScrimStart,
+                  AppColors.deckCaptionScrimEnd,
+                ],
+                stops: [0.6, 1],
               ),
             ),
-            Positioned(
-              left: AppSpace.s20,
-              right: AppSpace.s20,
-              bottom: AppSpace.s20,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+          ),
+          Positioned(
+            left: AppSpace.s20,
+            right: AppSpace.s20,
+            bottom: AppSpace.s20,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title.copyWith(color: AppColors.onDark),
+                  ),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.s4),
                     Text(
-                      title.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.title.copyWith(color: AppColors.onDark),
+                      meta,
+                      style: AppText.callout.copyWith(color: AppColors.onDark),
                     ),
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.s4),
-                      Text(
-                        meta,
-                        style: AppText.callout.copyWith(
-                          color: AppColors.onDark,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
-            if (stamp.abs() > 0.15)
-              Positioned(
-                top: AppSpace.s20,
-                left: stamp > 0 ? AppSpace.s20 : null,
-                right: stamp < 0 ? AppSpace.s20 : null,
-                child: Opacity(
-                  opacity: stamp.abs().clamp(0.0, 1.0),
-                  child: _Stamp(label: stamp > 0 ? 'WATCHED' : 'PASS'),
-                ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Stamp extends StatelessWidget {
-  const _Stamp({required this.label});
+/// Fades with [opacity]; mounted at all times so showing it costs no build.
+class DeckStamp extends StatelessWidget {
+  const DeckStamp({super.key, required this.label, required this.opacity});
 
   final String label;
+  final Animation<double> opacity;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.poster),
-        border: Border.all(color: AppColors.onDark, width: 2),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s12,
-          vertical: AppSpace.s4,
+    return FadeTransition(
+      opacity: opacity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.poster),
+          border: Border.all(color: AppColors.onDark, width: 2),
         ),
-        child: Text(label, style: AppText.stamp),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s12,
+            vertical: AppSpace.s4,
+          ),
+          child: Text(label, style: AppText.stamp),
+        ),
       ),
     );
   }

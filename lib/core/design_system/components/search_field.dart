@@ -1,10 +1,13 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
+import '../foundations/app_icons.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
+import '../foundations/platform_widget.dart';
 
-class SearchField extends StatelessWidget {
+class SearchField extends PlatformWidget {
   const SearchField({
     super.key,
     required this.controller,
@@ -16,13 +19,34 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final String hint;
 
+  static final _hintStyle = AppText.body.copyWith(
+    color: AppColors.textSecondary,
+  );
+
   void _clear() {
     controller.clear();
     onChanged('');
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget buildCupertino(BuildContext context) {
+    return CupertinoSearchTextField(
+      controller: controller,
+      onChanged: onChanged,
+      onSuffixTap: _clear,
+      placeholder: hint,
+      placeholderStyle: _hintStyle,
+      style: AppText.body,
+      backgroundColor: AppColors.fill,
+      itemColor: AppColors.textSecondary,
+      cursorColor: AppColors.ink,
+      prefixIcon: const AppIcon(AppIcons.search),
+      suffixIcon: Icon(AppIcons.clear.cupertino, semanticLabel: 'Clear search'),
+    );
+  }
+
+  @override
+  Widget buildMaterial(BuildContext context) {
     return TextField(
       controller: controller,
       onChanged: onChanged,
@@ -31,9 +55,9 @@ class SearchField extends StatelessWidget {
       style: AppText.body,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: AppText.body.copyWith(color: AppColors.textSecondary),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
+        hintStyle: _hintStyle,
+        prefixIcon: const AppIcon(
+          AppIcons.search,
           color: AppColors.textSecondary,
         ),
         suffixIcon: ListenableBuilder(
@@ -43,8 +67,8 @@ class SearchField extends StatelessWidget {
               : IconButton(
                   tooltip: 'Clear search',
                   onPressed: _clear,
-                  icon: const Icon(
-                    Icons.cancel_rounded,
+                  icon: const AppIcon(
+                    AppIcons.clear,
                     size: 20,
                     color: AppColors.textSecondary,
                   ),
@@ -58,7 +82,7 @@ class SearchField extends StatelessWidget {
           horizontal: AppSpace.s12,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           borderSide: BorderSide.none,
         ),
       ),

@@ -40,20 +40,16 @@ class Deck extends _$Deck {
     for (final mark in batch.where((m) => m.type == type)) {
       final current = state.value;
       if (current == null) return;
-      if (mark.watched || mark.notInterested) {
+      if (mark.watched ||
+          mark.notInterested ||
+          mark.watchlisted ||
+          mark.favorite) {
         remove(mark.id);
       } else if (_gone.remove(mark.id)) {
         // Undo: the card comes back on top.
         final card = _recent.remove(mark.id);
         if (card != null && !current.any((t) => t.id == mark.id)) {
-          state = AsyncData([
-            card.copyWith(
-              watched: mark.watched,
-              rating: mark.rating,
-              notInterested: mark.notInterested,
-            ),
-            ...current,
-          ]);
+          state = AsyncData([card.withMark(mark), ...current]);
         }
       }
     }

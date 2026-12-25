@@ -1,26 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/components/app_spinner.dart';
 import '../../../core/design_system/foundations/app_space.dart';
-import '../../../shared/titles/models/title_view.dart';
-import '../../../shared/titles/widgets/poster_grid.dart';
+import '../models/title_view.dart';
+import 'masonry_delegate.dart';
+import 'poster_grid.dart';
 import 'poster_tile.dart';
 
-class LibraryGrid extends StatelessWidget {
-  const LibraryGrid({
+class TitleGrid extends StatelessWidget {
+  const TitleGrid({
     super.key,
     required this.titles,
     required this.hasMore,
     required this.onOpen,
+    required this.heroPrefix,
   });
 
   final List<TitleView> titles;
   final bool hasMore;
   final ValueChanged<TitleView> onOpen;
+  final String heroPrefix;
 
   @override
   Widget build(BuildContext context) {
-    final cell = posterCellWidth(MediaQuery.sizeOf(context).width);
+    final cell = posterDecodeWidth(MediaQuery.sizeOf(context).width);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.page,
@@ -31,7 +34,7 @@ class LibraryGrid extends StatelessWidget {
       sliver: SliverMainAxisGroup(
         slivers: [
           SliverGrid.builder(
-            gridDelegate: posterGridDelegate,
+            gridDelegate: const PosterMasonryDelegate(),
             itemCount: titles.length,
             itemBuilder: (context, index) {
               final title = titles[index];
@@ -39,7 +42,7 @@ class LibraryGrid extends StatelessWidget {
                 key: ValueKey('tile-${title.type}-${title.id}'),
                 title: title,
                 cacheWidth: cell,
-                heroTag: 'library-${title.type}-${title.id}',
+                heroTag: '$heroPrefix-${title.type}-${title.id}',
                 onTap: () => onOpen(title),
               );
             },
@@ -48,16 +51,7 @@ class LibraryGrid extends StatelessWidget {
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpace.s24),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
+                child: Center(child: AppSpinner(size: 20)),
               ),
             ),
         ],

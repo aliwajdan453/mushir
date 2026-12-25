@@ -4,9 +4,9 @@ import 'title_view.dart';
 
 part '../../../generated/shared/titles/models/browse_query.freezed.dart';
 
-enum BrowseSort { popular, topRated, newest }
+enum BrowseSort { popular, topRated, newest, recentlyMarked }
 
-enum LibraryFilter { all, watched, rated, notInterested }
+enum LibraryFilter { all, watched, rated, notInterested, watchlist, favorites }
 
 @freezed
 abstract class BrowseQuery with _$BrowseQuery {

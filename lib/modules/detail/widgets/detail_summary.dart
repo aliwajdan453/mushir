@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/app_text_button.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
@@ -19,6 +20,8 @@ class DetailSummary extends StatefulWidget {
 class _DetailSummaryState extends State<DetailSummary> {
   bool _expanded = false;
 
+  void _toggle() => setState(() => _expanded = !_expanded);
+
   @override
   Widget build(BuildContext context) {
     final t = widget.title;
@@ -29,29 +32,14 @@ class _DetailSummaryState extends State<DetailSummary> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (t.genreIds.isNotEmpty) ...[
+        if (t.genreIds.isNotEmpty)
           Wrap(
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
             children: [
-              for (final id in t.genreIds)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.s12,
-                    vertical: AppSpace.s4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.fill,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    genreLabel(id),
-                    style: AppText.caption.copyWith(color: AppColors.ink),
-                  ),
-                ),
+              for (final id in t.genreIds) _GenreChip(label: genreLabel(id)),
             ],
           ),
-        ],
         if (tagline != null && tagline.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s16),
           Text(
@@ -79,22 +67,44 @@ class _DetailSummaryState extends State<DetailSummary> {
           if (long)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
-                key: const ValueKey('overview-toggle'),
-                onPressed: () => setState(() => _expanded = !_expanded),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.ink,
-                  minimumSize: const Size(0, AppSpace.minTarget),
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.centerLeft,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: AppText.label,
+              // The button insets its label; pull the label to the text edge.
+              child: Transform.translate(
+                offset: const Offset(-AppSpace.s12, 0),
+                child: AppTextButton(
+                  key: const ValueKey('overview-toggle'),
+                  label: _expanded ? 'Less' : 'More',
+                  onPressed: _toggle,
                 ),
-                child: Text(_expanded ? 'Less' : 'More'),
               ),
             ),
         ],
       ],
+    );
+  }
+}
+
+class _GenreChip extends StatelessWidget {
+  const _GenreChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.fill,
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s12,
+          vertical: AppSpace.s4,
+        ),
+        child: Text(
+          label,
+          style: AppText.caption.copyWith(color: AppColors.ink),
+        ),
+      ),
     );
   }
 }

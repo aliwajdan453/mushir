@@ -18,49 +18,69 @@ const _cardWidth = 112.0;
 const _rail = 10;
 const _enough = 6;
 
-/// Non-catalog titles show as non-tappable cards only when few others exist.
+/// Catalog titles first; others fill the rail only when few catalog ones exist.
+List<RelatedTitle> railItems(List<RelatedTitle>? related) {
+  if (related == null) return const [];
+  final inCatalog = related.where((r) => r.inCatalog).toList();
+  if (inCatalog.length >= _enough) return inCatalog;
+  final others = related.where((r) => !r.inCatalog);
+  return [...inCatalog, ...others].take(_rail).toList();
+}
+
 class RelatedRail extends ConsumerWidget {
   const RelatedRail({super.key, required this.id, required this.type});
 
   final int id;
   final String type;
 
+  double _height(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return _cardWidth * 1.5 + AppSpace.s8 + 52 * scale;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final related = ref.watch(relatedTitlesProvider(id, type)).value;
-    if (related == null || related.isEmpty) return const SizedBox.shrink();
-    final inCatalog = related.where((r) => r.inCatalog).toList();
-    final others = related.where((r) => !r.inCatalog).toList();
-    final items = inCatalog.length >= _enough
-        ? inCatalog
-        : [...inCatalog, ...others].take(_rail).toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final height = _cardWidth * 1.5 + AppSpace.s8 + 52 * scale;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpace.s32),
-        Semantics(
-          header: true,
-          child: const Text('More like this', style: AppText.heading),
-        ),
-        const SizedBox(height: AppSpace.s12),
-        SizedBox(
-          height: height,
-          child: ListView.separated(
-            key: const ValueKey('related-rail'),
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: AppSpace.s12),
-            itemBuilder: (context, i) => RelatedCard(item: items[i]),
+    final items = railItems(ref.watch(relatedTitlesProvider(id, type)).value);
+    if (items.isEmpty) return const SliverToBoxAdapter(child: SizedBox());
+    return SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: AppSpace.s32),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpace.page),
+            child: _RailHeading(),
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpace.s12),
+          SizedBox(
+            height: _height(context),
+            child: ListView.separated(
+              key: const ValueKey('related-rail'),
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpace.s12),
+              itemBuilder: (context, i) => RelatedCard(
+                key: ValueKey('card-${items[i].type}-${items[i].id}'),
+                item: items[i],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+class _RailHeading extends StatelessWidget {
+  const _RailHeading();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: const Text('More like this', style: AppText.heading),
+  );
 }
 
 class RelatedCard extends ConsumerWidget {
@@ -93,13 +113,11 @@ class RelatedCard extends ConsumerWidget {
                           radius: 0,
                         ),
                       )
-                    : Opacity(
+                    : PosterImage(
+                        path: null,
+                        title: item.title,
+                        cacheWidth: _cardWidth,
                         opacity: 0.7,
-                        child: PosterImage(
-                          path: null,
-                          title: item.title,
-                          cacheWidth: _cardWidth,
-                        ),
                       ),
                 if (item.watched)
                   const Positioned(
@@ -134,6 +152,7 @@ class RelatedCard extends ConsumerWidget {
     return Pressable(
       key: ValueKey('related-${item.type}-${item.id}'),
       semanticLabel: label,
+      inkRadius: const BorderRadius.all(Radius.circular(AppRadius.poster)),
       onTap: () => ref
           .read(appNavigatorProvider)
           .openTitle(id: item.id, type: item.type, heroTag: tag),

@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppColors {
   static const canvas = Color(0xFFF2F2F7);
   static const surface = Colors.white;
-  static const ink = Color(0xFF1C1C1E);
+  static const ink = Color(0xFF000000);
   static const textSecondary = Color(0xFF636366);
+  static const barBackground = Color(0xCCF2F2F7);
   static const fill = Color(0xFFE5E5EA);
   static const hairline = Color(0x1F3C3C43);
   static const placeholder = Color(0xFFD8D8DD);

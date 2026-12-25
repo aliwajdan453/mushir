@@ -2,10 +2,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/shimmer.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../../../core/images/poster_cache.dart';
 import '../models/title_format.dart';
 
 /// [cacheWidth] is the displayed logical width; it bounds decoded size.
@@ -18,6 +20,7 @@ class PosterImage extends StatelessWidget {
     this.cacheWidth = 120,
     this.radius = AppRadius.poster,
     this.fit = BoxFit.cover,
+    this.opacity = 1,
   });
 
   final String? path;
@@ -27,25 +30,52 @@ class PosterImage extends StatelessWidget {
   final double radius;
   final BoxFit fit;
 
+  /// Dims the poster without a saveLayer.
+  final double opacity;
+
   @override
   Widget build(BuildContext context) {
     final url = imageUrl(path, size);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final content = url == null
+        ? _DimmedPlaceholder(title: title, opacity: opacity)
+        : CachedNetworkImage(
+            imageUrl: url,
+            cacheManager: posterCache,
+            fit: fit,
+            color: opacity < 1 ? Color.fromRGBO(255, 255, 255, opacity) : null,
+            colorBlendMode: opacity < 1 ? BlendMode.modulate : null,
+            width: double.infinity,
+            height: double.infinity,
+            memCacheWidth: (cacheWidth * dpr).round(),
+            fadeInDuration: AppMotion.of(context, AppMotion.quick),
+            fadeOutDuration: Duration.zero,
+            placeholder: (_, _) => const Shimmer(),
+            errorWidget: (_, _, _) => PosterPlaceholder(title: title),
+          );
+    if (radius == 0) return content;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: url == null
-          ? PosterPlaceholder(title: title)
-          : CachedNetworkImage(
-              imageUrl: url,
-              fit: fit,
-              width: double.infinity,
-              height: double.infinity,
-              memCacheWidth: (cacheWidth * dpr).round(),
-              fadeInDuration: AppMotion.of(context, AppMotion.quick),
-              fadeOutDuration: Duration.zero,
-              placeholder: (_, _) => const ColoredBox(color: AppColors.fill),
-              errorWidget: (_, _, _) => PosterPlaceholder(title: title),
-            ),
+      child: content,
+    );
+  }
+}
+
+class _DimmedPlaceholder extends StatelessWidget {
+  const _DimmedPlaceholder({required this.title, required this.opacity});
+
+  final String title;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    if (opacity >= 1) return PosterPlaceholder(title: title);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PosterPlaceholder(title: title),
+        ColoredBox(color: AppColors.canvas.withValues(alpha: 1 - opacity)),
+      ],
     );
   }
 }
@@ -85,7 +115,7 @@ void precachePoster(BuildContext context, String? path, double cacheWidth) {
     ResizeImage.resizeIfNeeded(
       (cacheWidth * dpr).round(),
       null,
-      CachedNetworkImageProvider(url),
+      CachedNetworkImageProvider(url, cacheManager: posterCache),
     ),
     context,
     // Preloading is best effort; the visible image handles its own error.

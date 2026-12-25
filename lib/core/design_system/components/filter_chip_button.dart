@@ -1,12 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
 import '../foundations/app_motion.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
+import '../foundations/platform_widget.dart';
 import 'pressable.dart';
 
-class FilterPill extends StatelessWidget {
+class FilterPill extends PlatformWidget {
   const FilterPill({
     super.key,
     required this.label,
@@ -18,8 +20,13 @@ class FilterPill extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  TextStyle get _style => AppText.callout.copyWith(
+    fontWeight: FontWeight.w600,
+    color: selected ? AppColors.onDark : AppColors.ink,
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget buildCupertino(BuildContext context) {
     return Pressable(
       semanticLabel: label,
       selected: selected,
@@ -39,16 +46,30 @@ class FilterPill extends StatelessWidget {
               color: selected ? AppColors.ink : AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
-            child: Text(
-              label,
-              style: AppText.callout.copyWith(
-                fontWeight: FontWeight.w600,
-                color: selected ? AppColors.onDark : AppColors.ink,
-              ),
-            ),
+            child: Text(label, style: _style),
           ),
         ),
       ),
+    );
+  }
+
+  void _select(bool _) {
+    if (!selected) HapticFeedback.selectionClick();
+    onTap();
+  }
+
+  @override
+  Widget buildMaterial(BuildContext context) {
+    return FilterChip(
+      label: Text(label),
+      labelStyle: _style,
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: AppColors.ink,
+      backgroundColor: AppColors.surface,
+      side: BorderSide.none,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      onSelected: _select,
     );
   }
 }

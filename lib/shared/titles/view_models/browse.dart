@@ -70,12 +70,7 @@ class Browse extends _$Browse {
         titles = [...titles]..removeAt(index);
         _offset--; // the database result shrank by one as well
       } else {
-        titles = [...titles]
-          ..[index] = titles[index].copyWith(
-            watched: mark.watched,
-            rating: mark.rating,
-            notInterested: mark.notInterested,
-          );
+        titles = [...titles]..[index] = titles[index].withMark(mark);
       }
     }
     if (needsReload) {
@@ -90,5 +85,7 @@ class Browse extends _$Browse {
     LibraryFilter.watched => mark.watched,
     LibraryFilter.rated => mark.rating != null,
     LibraryFilter.notInterested => mark.notInterested,
+    LibraryFilter.watchlist => mark.watchlisted,
+    LibraryFilter.favorites => mark.favorite,
   };
 }

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
+import '../foundations/app_icons.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
+import 'app_text_button.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -14,7 +16,7 @@ class EmptyState extends StatelessWidget {
     this.onAction,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String message;
   final String? actionLabel;
@@ -24,6 +26,7 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.all(AppSpace.s32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -35,7 +38,7 @@ class EmptyState extends StatelessWidget {
                 color: AppColors.fill,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 28, color: AppColors.textSecondary),
+              child: AppIcon(icon, size: 28, color: AppColors.textSecondary),
             ),
             const SizedBox(height: AppSpace.s20),
             Text(title, textAlign: TextAlign.center, style: AppText.heading),
@@ -47,17 +50,10 @@ class EmptyState extends StatelessWidget {
             ),
             if (actionLabel != null) ...[
               const SizedBox(height: AppSpace.s20),
-              TextButton(
+              AppTextButton(
+                label: actionLabel!,
                 onPressed: onAction,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.ink,
-                  minimumSize: const Size(
-                    AppSpace.minTarget,
-                    AppSpace.minTarget,
-                  ),
-                  textStyle: AppText.label,
-                ),
-                child: Text(actionLabel!),
+                emphasized: true,
               ),
             ],
           ],

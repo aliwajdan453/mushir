@@ -13,6 +13,9 @@ class UserMarks extends Table {
   IntColumn get rating => integer().nullable()();
   BoolColumn get notInterested =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get favorite => boolean().withDefault(const Constant(false))();
+  BoolColumn get watchlisted => boolean().withDefault(const Constant(false))();
+  TextColumn get review => text().nullable()();
   DateTimeColumn get watchedAt => dateTime().nullable()();
   DateTimeColumn get updatedAt => dateTime().nullable()();
 
@@ -43,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,6 +58,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(userMarks, userMarks.updatedAt);
         // v1 held a copy of the trending titles; the catalog replaces it.
         await customStatement('DROP TABLE IF EXISTS titles');
+      }
+      if (from < 3) {
+        await m.addColumn(userMarks, userMarks.favorite);
+        await m.addColumn(userMarks, userMarks.watchlisted);
+        await m.addColumn(userMarks, userMarks.review);
       }
     },
     beforeOpen: (details) async {

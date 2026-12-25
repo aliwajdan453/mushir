@@ -47,7 +47,7 @@ leave them stuck. In widgets, check `mounted` the same way.
 ## Marks: how features stay in step
 
 `Marks` (`lib/shared/titles/view_models/marks.dart`) is the only writer of
-single-title marks (watched, rating, not interested) and the only broadcast
+single-title marks (watched, rating, review, favorite, watchlist, not interested) and the only broadcast
 channel for them.
 
 - Its state is the latest batch of changes, a fresh list each time. It is not

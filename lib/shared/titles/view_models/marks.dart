@@ -26,6 +26,23 @@ class Marks extends _$Marks {
   Future<void> setNotInterested(int id, String type, bool value) =>
       _change(id, type, (repo) => repo.setNotInterested(id, type, value));
 
+  Future<void> setFavorite(int id, String type, bool value) =>
+      _change(id, type, (repo) => repo.setFavorite(id, type, value));
+
+  Future<void> setWatchlisted(int id, String type, bool value) =>
+      _change(id, type, (repo) => repo.setWatchlisted(id, type, value));
+
+  Future<void> rateAndReview(
+    int id,
+    String type, {
+    required int? rating,
+    required String? review,
+  }) => _change(
+    id,
+    type,
+    (repo) => repo.rateAndReview(id, type, rating: rating, review: review),
+  );
+
   /// Puts a title back to [previous], for undo.
   Future<void> restore(TitleMark previous) =>
       _change(previous.id, previous.type, (repo) => repo.restore(previous));

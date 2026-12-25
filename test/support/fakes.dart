@@ -26,6 +26,9 @@ TitleView fakeTitle(
   String? name,
   bool watched = false,
   bool notInterested = false,
+  bool favorite = false,
+  bool watchlisted = false,
+  String? review,
   int? rating,
   String overview = 'A short overview.',
 }) => TitleView(
@@ -41,6 +44,9 @@ TitleView fakeTitle(
   voteCount: 1200,
   watched: watched,
   notInterested: notInterested,
+  favorite: favorite,
+  watchlisted: watchlisted,
+  review: review,
   rating: rating,
 );
 
@@ -81,6 +87,24 @@ class FakeMarks extends Marks {
       log.add('pass:$type:$id:$value');
 
   @override
+  Future<void> setFavorite(int id, String type, bool value) async =>
+      log.add('favorite:$type:$id:$value');
+
+  @override
+  Future<void> setWatchlisted(int id, String type, bool value) async =>
+      failWith != null
+      ? throw failWith!
+      : log.add('watchlist:$type:$id:$value');
+
+  @override
+  Future<void> rateAndReview(
+    int id,
+    String type, {
+    required int? rating,
+    required String? review,
+  }) async => log.add('review:$type:$id:$rating:$review');
+
+  @override
   Future<void> restore(TitleMark previous) async => restored.add(previous);
 }
 
@@ -112,15 +136,16 @@ class FakeOnboarding extends Onboarding {
 }
 
 class FakeBrowse extends Browse {
-  FakeBrowse(this.pages);
+  FakeBrowse(this.pages, {this.onLoadMore});
 
   final FutureOr<BrowsePage> Function(BrowseQuery query) pages;
+  final void Function()? onLoadMore;
 
   @override
   Future<BrowsePage> build(BrowseQuery query) async => pages(query);
 
   @override
-  Future<void> loadMore() async {}
+  Future<void> loadMore() async => onLoadMore?.call();
 }
 
 class FakeDeck extends Deck {
@@ -155,7 +180,9 @@ Widget testApp({
   List<TitleView>? deck,
   FutureOr<BrowsePage> Function(BrowseQuery)? browse,
   Map<String, List<TitleView>>? picks,
+  Map<String, List<TitleView>>? recent,
   FakeMarks? marks,
+  void Function()? onLoadMore,
 }) {
   final overrides = <Override>[
     install ??
@@ -169,10 +196,16 @@ Widget testApp({
       (type) => FakeDeck(deck ?? [fakeTitle(1), fakeTitle(2), fakeTitle(3)]),
     ),
     browseProvider.overrideWith2(
-      (query) => FakeBrowse(browse ?? (_) => page([fakeTitle(1)])),
+      (query) => FakeBrowse(
+        browse ?? (_) => page([fakeTitle(1)]),
+        onLoadMore: onLoadMore,
+      ),
     ),
     onboardingPicksProvider.overrideWith(
       (ref, type) => (picks ?? const {})[type] ?? <TitleView>[],
+    ),
+    recentReleasesProvider.overrideWith(
+      (ref, type) => (recent ?? const {})[type] ?? <TitleView>[],
     ),
     titleById ??
         titleByIdProvider.overrideWith(

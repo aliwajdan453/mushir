@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/empty_state.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../shared/titles/models/browse_query.dart';
 
 class LibraryEmpty extends StatelessWidget {
@@ -21,16 +22,18 @@ class LibraryEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     if (query.isNotEmpty) {
       return EmptyState(
-        icon: Icons.search_off_rounded,
+        icon: AppIcons.noResults,
         title: 'No results',
         message: 'Nothing matches "$query". Try another title.',
         actionLabel: 'Clear search',
         onAction: onClear,
       );
     }
-    if (filter == LibraryFilter.all) {
+    if (filter == LibraryFilter.all ||
+        filter == LibraryFilter.watchlist ||
+        filter == LibraryFilter.favorites) {
       return EmptyState(
-        icon: Icons.filter_list_off_rounded,
+        icon: AppIcons.filterOff,
         title: 'No titles here',
         message: 'Nothing in this genre. Try another one.',
         actionLabel: hasGenre ? 'Clear filters' : null,
@@ -39,17 +42,17 @@ class LibraryEmpty extends StatelessWidget {
     }
     final (icon, title, message) = switch (filter) {
       LibraryFilter.watched => (
-        Icons.check_circle_outline_rounded,
+        AppIcons.checkCircle,
         'Nothing watched yet',
         'Titles you mark as watched collect here.',
       ),
       LibraryFilter.rated => (
-        Icons.star_outline_rounded,
+        AppIcons.starOutline,
         'No ratings yet',
         'Rate a title and it will show up here.',
       ),
       _ => (
-        Icons.visibility_off_outlined,
+        AppIcons.hidden,
         'Nothing passed on',
         'Titles you are not interested in collect here.',
       ),

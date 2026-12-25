@@ -11,13 +11,17 @@ loading poster images from `image.tmdb.org`.
 ## Features
 
 - First launch copies the bundled catalog to disk, with a progress screen.
-- Onboarding: pick titles you have already seen, or skip.
-- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass
-  or rate.
+- Onboarding: a short intro, then pick titles you like from new releases and
+  highly rated ones, or skip.
+- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass,
+  rate or add to your watchlist.
 - Library: browse, search, filter (all, watched, rated, not interested), filter
   by genre and sort (popular, top rated, newest).
-- Detail: poster, summary, credits and related titles. Rate 1 to 5, mark
-  watched or not interested.
+- My List: your watchlist and your favorites.
+- Detail: poster, summary, credits and related titles. Rate 1 to 5 with an
+  optional review, add to the watchlist or favorites, mark watched or not
+  interested.
+- Posters are cached on the phone. Ones not shown for 7 days are deleted.
 
 ## How suggestions work
 
@@ -27,7 +31,8 @@ liked (no rating, or 4 and up) and collects the titles linked to them in the
 catalog. A "recommendation" link counts 3 times a "similar" link, and a link
 counts less the further down the list it sits. Titles linked from anything you
 rated 2 or lower are removed. If the query returns too few, the deck is topped
-up with the most popular titles you have not marked.
+up with the most popular titles you have not marked. Titles on your watchlist
+or in your favorites are never suggested.
 
 ## Stack
 
@@ -80,7 +85,7 @@ lib/
   app/           composes the app: gate, home shell, MaterialApp
   core/          infrastructure: catalog install, database, design system, router
   shared/        code used by two or more features
-  modules/       features: detail, discover, launch, library, onboarding
+  modules/       features: detail, discover, launch, library, my_list, onboarding
 test/            mirrors lib/, plus test/support (fake providers, test catalog)
 tool/            setup.sh, verify.sh, build_catalog.py, pack_catalog.py
 docs/            architecture notes
@@ -132,8 +137,6 @@ Planned, not built:
 - On-device LLM suggestions. Not started. TMDB's API terms restrict using its
   data with machine-learning or AI applications, so the data source terms must
   be settled first.
-- A native Cupertino look on iOS. `cupertino_ui` is a dependency but no screen
-  uses it yet.
 - Undo in Discover. The logic exists (`Marks.restore`), but no screen offers it.
 - An in-app credit for TMDB (an About screen). Today the notice is only in
   this README.

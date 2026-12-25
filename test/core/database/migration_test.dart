@@ -27,6 +27,19 @@ PRAGMA user_version = 1;
   db.close();
 }
 
+void writeV2(String path) {
+  final db = sqlite3.open(path);
+  db.execute('''
+CREATE TABLE "user_marks" ("title_id" INTEGER NOT NULL, "type" TEXT NOT NULL, "watched" INTEGER NOT NULL DEFAULT 0 CHECK ("watched" IN (0, 1)), "rating" INTEGER NULL, "not_interested" INTEGER NOT NULL DEFAULT 0 CHECK ("not_interested" IN (0, 1)), "watched_at" INTEGER NULL, "updated_at" INTEGER NULL, PRIMARY KEY ("title_id", "type"));
+CREATE TABLE "app_state" ("key" TEXT NOT NULL, "value" TEXT NOT NULL, PRIMARY KEY ("key"));
+PRAGMA user_version = 2;
+''');
+  for (final m in _v1Marks) {
+    db.execute('INSERT INTO user_marks VALUES (?,?,?,?,?,NULL,NULL)', m);
+  }
+  db.close();
+}
+
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('migration'));
@@ -38,7 +51,7 @@ void main() {
     expect(marks.length, expectedMarks);
 
     final raw = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(raw.read<int>('user_version'), 2);
+    expect(raw.read<int>('user_version'), 3);
     final tables = await db
         .customSelect("SELECT name FROM main.sqlite_master WHERE type='table'")
         .get();
@@ -47,6 +60,11 @@ void main() {
     expect(names, isNot(contains('titles')));
     expect(
       marks.every((m) => m.watchedAt == null && m.updatedAt == null),
+      isTrue,
+    );
+
+    expect(
+      marks.every((m) => !m.favorite && !m.watchlisted && m.review == null),
       isTrue,
     );
 
@@ -59,6 +77,26 @@ void main() {
   test('v1 to v2 keeps every mark exactly', () async {
     final file = '${dir.path}/movies.sqlite';
     writeV1(file);
+    await check(file, _v1Marks.length);
+
+    final db = openDb(dir, userFile: file);
+    addTearDown(db.close);
+    final marks = {
+      for (final m in await db.select(db.userMarks).get())
+        (m.titleId, m.type): [
+          m.watched ? 1 : 0,
+          m.rating,
+          m.notInterested ? 1 : 0,
+        ],
+    };
+    for (final m in _v1Marks) {
+      expect(marks[(m[0], m[1])], [m[2], m[3], m[4]]);
+    }
+  });
+
+  test('v2 to v3 keeps every mark exactly', () async {
+    final file = '${dir.path}/v2.sqlite';
+    writeV2(file);
     await check(file, _v1Marks.length);
 
     final db = openDb(dir, userFile: file);
