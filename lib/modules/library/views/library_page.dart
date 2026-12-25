@@ -83,6 +83,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     ref
         .read(browseProvider(_query).notifier)
         .loadMore()
+        // The rows stay on screen; the next scroll tries again.
         .catchError((Object _) {})
         .whenComplete(() => _loadingMore = false);
   }

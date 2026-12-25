@@ -88,6 +88,7 @@ void precachePoster(BuildContext context, String? path, double cacheWidth) {
       CachedNetworkImageProvider(url),
     ),
     context,
+    // Preloading is best effort; the visible image handles its own error.
     onError: (_, _) {},
   );
 }

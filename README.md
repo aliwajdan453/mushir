@@ -1,0 +1,158 @@
+# Mushir
+
+An offline Flutter app for Android and iPhone. It ships a movie and TV
+catalog on the device, lets you mark what you have seen, and suggests what to
+watch next from that history. Repository:
+https://github.com/aliwajdan453/movies_suggesitions_app
+
+There is no backend, no account and no analytics. The only network use is
+loading poster images from `image.tmdb.org`.
+
+## Features
+
+- First launch copies the bundled catalog to disk, with a progress screen.
+- Onboarding: pick titles you have already seen, or skip.
+- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass,
+  rate, or undo.
+- Library: browse, search, filter (all, watched, rated, not interested), filter
+  by genre and sort (popular, top rated, newest).
+- Detail: poster, summary, credits and related titles. Rate 1 to 5, mark
+  watched or not interested.
+
+## How suggestions work
+
+Suggestions are a database query, not a model. `candidatesSql` in
+`lib/shared/titles/repo/title_repository.dart` takes the titles you watched and
+liked (no rating, or 4 and up) and collects the titles linked to them in the
+catalog. A "recommendation" link counts 3 times a "similar" link, and a link
+counts less the further down the list it sits. Titles linked from anything you
+rated 2 or lower are removed. If the query returns too few, the deck is topped
+up with the most popular titles you have not marked.
+
+## Stack
+
+Flutter 3.50 / Dart 3.14, Riverpod 3 with code generation, drift (SQLite),
+freezed, go_router, `material_ui`. See `pubspec.yaml`.
+
+## Quick start
+
+Requirements: Flutter 3.50.1 or newer on the stable channel, Xcode for iOS,
+Android Studio for Android, and Python 3 for the catalog tool.
+
+```bash
+git clone https://github.com/aliwajdan453/movies_suggesitions_app.git
+cd movies_suggesitions_app
+bash tool/setup.sh        # flutter pub get + build_runner
+```
+
+Generated code is never committed, so the project does not compile until
+`tool/setup.sh` has run. Run it after every clone.
+
+### Add a catalog
+
+The catalog is not in this repo (see Data and licences). Without it the app
+shows "Could not set up your library". Build one from TMDB JSON dumps (you make
+the dumps yourself; none are provided), then pack it. Details in
+[CATALOG.md](docs/architecture/CATALOG.md):
+
+```bash
+python3 tool/build_catalog.py --input-dir path/to/dumps --out catalog.db
+python3 tool/pack_catalog.py catalog.db
+```
+
+This writes `manifest.json` and `part-NNN.bin` into `assets/catalog/`. Those
+files are git-ignored.
+
+### Run
+
+```bash
+flutter run
+```
+
+For a local iOS build, create the ignored file `ios/Flutter/Signing.xcconfig`
+with one line: `DEVELOPMENT_TEAM = <your team id>`.
+
+## Project structure
+
+```
+lib/
+  main.dart      entry point
+  app/           composes the app: gate, home shell, MaterialApp
+  core/          infrastructure: catalog install, database, design system, router
+  shared/        code used by two or more features
+  modules/       features: detail, discover, launch, library, onboarding
+test/            mirrors lib/, plus test/support (fake providers, test catalog)
+tool/            setup.sh, verify.sh, build_catalog.py, pack_catalog.py
+docs/            architecture notes
+```
+
+Each module uses only the folders it needs from `models/`, `repo/`,
+`providers/`, `view_models/`, `views/` and `widgets/`. Modules never import
+each other.
+
+## Architecture in brief
+
+- Dependencies run one way: view, view model, repository, database.
+- Marks (rating, watched, not interested) have one writer, `Marks`, which also
+  tells open screens what changed.
+- Navigation goes through `AppNavigator`; go_router stays inside
+  `lib/core/router/`.
+- All generated code lives in `lib/generated/`.
+
+Details: [ARCHITECTURE](docs/architecture/ARCHITECTURE.md),
+[RIVERPOD](docs/architecture/RIVERPOD.md),
+[CODEGEN](docs/architecture/CODEGEN.md),
+[CODING-STANDARDS](docs/architecture/CODING-STANDARDS.md),
+[ERROR-HANDLING](docs/architecture/ERROR-HANDLING.md),
+[DESIGN-SYSTEM](docs/architecture/DESIGN-SYSTEM.md),
+[CATALOG](docs/architecture/CATALOG.md),
+[TOOLCHAIN](docs/architecture/TOOLCHAIN.md),
+[AGENT-GUARDRAILS](docs/architecture/AGENT-GUARDRAILS.md).
+
+## Tests and checks
+
+```bash
+bash tool/verify.sh
+```
+
+It runs `dart format`, `flutter analyze`, `flutter test`, then fails if any
+generated file is tracked by git. A fresh clone passes without a catalog.
+
+Two optional tests are skipped unless you set an environment variable:
+
+- `CATALOG_DB=/path/to/catalog.db` runs timing and query-plan checks on a real
+  catalog (`test/shared/titles/real_catalog_test.dart`).
+- `V1_MOVIES_DB=/path/to/old.sqlite` runs the upgrade test from the first
+  database version (`test/core/database/migration_test.dart`).
+
+## Roadmap and known gaps
+
+Planned, not built:
+
+- On-device LLM suggestions. Not started. TMDB's API terms restrict using its
+  data with machine-learning or AI applications, so the data source terms must
+  be settled first.
+- A native Cupertino look on iOS. `cupertino_ui` is a dependency but no screen
+  uses it yet.
+- An in-app credit for TMDB (an About screen). Today the notice is only in
+  this README.
+- Release signing: release builds still use the debug keys.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) and [RULES.md](RULES.md) first. They are written
+for AI coding agents but apply to people too: state the scope, stay inside it,
+and run `bash tool/verify.sh` before you say you are done. Never commit
+generated code, secrets or catalog data.
+
+## Data and licences
+
+- Code: MIT, see [LICENSE](LICENSE).
+- Font: Plus Jakarta Sans, SIL Open Font License 1.1, see
+  [assets/fonts/OFL.txt](assets/fonts/OFL.txt).
+- Movie data and posters come from TMDB. The catalog is not in this repo
+  because TMDB's terms do not allow redistributing it, and they limit caching
+  to 6 months. Make your own from the TMDB API under its terms:
+  https://www.themoviedb.org/api-terms-of-use
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
