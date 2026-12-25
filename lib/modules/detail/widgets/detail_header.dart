@@ -8,7 +8,6 @@ import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/widgets/poster_hero.dart';
 import '../../../shared/titles/widgets/poster_image.dart';
 
-/// Backdrop (poster as fallback) with the poster overlapping its lower edge.
 class DetailHeader extends StatelessWidget {
   const DetailHeader({super.key, required this.title, required this.heroTag});
 
@@ -74,7 +73,7 @@ class DetailHeader extends StatelessWidget {
                           borderRadius: BorderRadius.circular(AppRadius.poster),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x33000000),
+                              color: AppColors.detailPosterShadow,
                               blurRadius: 16,
                               offset: Offset(0, 6),
                             ),

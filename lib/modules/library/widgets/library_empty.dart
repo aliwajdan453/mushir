@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/components/empty_state.dart';
 import '../../../shared/titles/models/browse_query.dart';
 
-/// Empty state matching what the user filtered for.
 class LibraryEmpty extends StatelessWidget {
   const LibraryEmpty({
     super.key,

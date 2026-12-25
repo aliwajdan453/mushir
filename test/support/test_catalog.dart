@@ -4,11 +4,7 @@ import 'package:drift/native.dart';
 import 'package:movies_app/core/database/app_database.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// Builds a small catalog with the real schema: movies 1..120, shows 1..60
-/// (ids overlap on purpose), popularity falling with id.
-///
-/// Related links: movie 1 -> recommends 10, 11, 12 and is similar to 13.
-/// Movie 2 -> recommends 11, 20. Movie 3 -> recommends 12.
+/// Real-schema catalog: movies 1..120, shows 1..60 (ids overlap on purpose).
 void createCatalog(String path) {
   final db = sqlite3.open(path);
   db.execute('''

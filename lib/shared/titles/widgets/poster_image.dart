@@ -8,7 +8,6 @@ import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../models/title_format.dart';
 
-/// Network poster with a designed fallback that shows the title.
 /// [cacheWidth] is the displayed logical width; it bounds decoded size.
 class PosterImage extends StatelessWidget {
   const PosterImage({
@@ -78,7 +77,6 @@ class PosterPlaceholder extends StatelessWidget {
   }
 }
 
-/// Decodes a poster ahead of time so the next deck cards appear instantly.
 void precachePoster(BuildContext context, String? path, double cacheWidth) {
   final url = imageUrl(path, PosterSize.w500);
   if (url == null) return;

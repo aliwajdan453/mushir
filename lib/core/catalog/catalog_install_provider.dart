@@ -16,8 +16,7 @@ Future<CatalogInstaller> catalogInstaller(Ref ref) async => CatalogInstaller(
   loadAsset: rootBundle.load,
 );
 
-/// Copies the bundled catalog to disk on first launch (and on version change).
-/// `ref.invalidate(catalogInstallProvider)` retries after an error.
+/// Retry after an error with `ref.invalidate(catalogInstallProvider)`.
 @Riverpod(keepAlive: true)
 Stream<CatalogInstallState> catalogInstall(Ref ref) async* {
   final installer = await ref.watch(catalogInstallerProvider.future);

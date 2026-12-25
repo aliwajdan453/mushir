@@ -58,6 +58,5 @@ String voteCountLabel(int votes) {
   return buf.toString();
 }
 
-/// Spoken label for a poster tile.
 String titleSemantics(String title, String? year, {String? status}) =>
     [title, ?year, ?status].join(', ');

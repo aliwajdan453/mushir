@@ -15,7 +15,6 @@ void main() {
     return (clip.borderRadius as BorderRadius).topLeft.x;
   }
 
-  /// Radius of the flying poster, sampled while the route animates.
   Future<List<double>> sample(WidgetTester tester) async {
     final radii = <double>[];
     for (var i = 0; i < 12; i++) {

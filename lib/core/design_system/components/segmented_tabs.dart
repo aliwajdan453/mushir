@@ -12,7 +12,6 @@ class SegmentOption<T> {
   final String label;
 }
 
-/// iOS-style segmented control, 44 pt tall.
 class SegmentedTabs<T> extends StatelessWidget {
   const SegmentedTabs({
     super.key,
@@ -63,7 +62,7 @@ class SegmentedTabs<T> extends StatelessWidget {
                     boxShadow: option.value == selected
                         ? const [
                             BoxShadow(
-                              color: Color(0x14000000),
+                              color: AppColors.segmentShadow,
                               blurRadius: 6,
                               offset: Offset(0, 1),
                             ),

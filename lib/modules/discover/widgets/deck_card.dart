@@ -52,7 +52,7 @@ class DeckCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.deck),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1F000000),
+            color: AppColors.deckCardShadow,
             blurRadius: 24,
             offset: Offset(0, 10),
           ),
@@ -64,13 +64,15 @@ class DeckCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             poster,
-            // Scrim only so the caption stays legible on any poster.
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0xB3000000)],
+                  colors: [
+                    AppColors.deckCaptionScrimStart,
+                    AppColors.deckCaptionScrimEnd,
+                  ],
                   stops: [0.6, 1],
                 ),
               ),
@@ -138,16 +140,7 @@ class _Stamp extends StatelessWidget {
           horizontal: AppSpace.s12,
           vertical: AppSpace.s4,
         ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'PlusJakartaSans',
-            color: AppColors.onDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-          ),
-        ),
+        child: Text(label, style: AppText.stamp),
       ),
     );
   }

@@ -6,8 +6,7 @@ import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../core/router/overlay_navigation.dart';
 
-/// Returns the chosen rating, or null if dismissed. Tapping the current
-/// value returns 0, which callers treat as "clear".
+/// Returns the rating, or null if dismissed; 0 means clear (current tapped).
 Future<int?> showRatingSheet(
   BuildContext context, {
   required String title,

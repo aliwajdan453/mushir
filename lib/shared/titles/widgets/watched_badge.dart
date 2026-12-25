@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/foundations/app_colors.dart';
 
-/// Small round check used on posters.
 class WatchedBadge extends StatelessWidget {
   const WatchedBadge({super.key, this.size = 20});
 

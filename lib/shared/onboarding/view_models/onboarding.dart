@@ -7,7 +7,7 @@ part '../../../generated/shared/onboarding/view_models/onboarding.g.dart';
 
 const onboardingFlag = 'onboarding_done';
 
-/// whether it is done: true once the user finished or skipped onboarding.
+/// True once the user finished or skipped onboarding.
 @Riverpod(keepAlive: true)
 class Onboarding extends _$Onboarding {
   @override

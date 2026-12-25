@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/foundations/app_colors.dart';
 
-/// Shows an empty canvas first and the child after [delay], so a fast
-/// start never flashes the child.
+/// Empty canvas first, child after [delay], so a fast start never flashes.
 class DelayedReveal extends StatefulWidget {
   const DelayedReveal({super.key, required this.child, required this.delay});
 

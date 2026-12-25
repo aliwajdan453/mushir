@@ -5,7 +5,6 @@ import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/models/title_view.dart';
 
-/// Director/creator, cast and a few facts. Missing parts are left out.
 class DetailCredits extends StatelessWidget {
   const DetailCredits({super.key, required this.title});
 

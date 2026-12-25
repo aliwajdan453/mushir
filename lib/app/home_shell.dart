@@ -4,7 +4,6 @@ import '../core/design_system/foundations/app_colors.dart';
 import '../modules/discover/views/discover_page.dart';
 import '../modules/library/views/library_page.dart';
 
-/// Two destinations kept alive in a bottom navigation bar.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 

@@ -6,8 +6,7 @@ import '../repo/title_repository.dart';
 
 part '../../../generated/shared/titles/view_models/marks.g.dart';
 
-/// The state is the latest batch of changed marks (a fresh list each time), so
-/// open lists can patch themselves in place instead of reloading.
+/// State is the latest batch of changed marks, so lists patch in place.
 @Riverpod(keepAlive: true)
 class Marks extends _$Marks {
   @override

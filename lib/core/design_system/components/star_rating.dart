@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../foundations/app_colors.dart';
 import '../foundations/app_space.dart';
 
-/// Five stars with 44 pt targets. Tapping the current value clears it.
+/// 44 pt targets; tapping the current value clears it.
 class StarRating extends StatelessWidget {
   const StarRating({
     super.key,

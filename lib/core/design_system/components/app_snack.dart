@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../foundations/app_motion.dart';
+
 void showAppSnack(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.of(context);
   messenger
@@ -7,7 +9,7 @@ void showAppSnack(BuildContext context, String message) {
     ..showSnackBar(
       SnackBar(
         content: Text(message),
-        duration: const Duration(seconds: 5),
+        duration: AppMotion.snackbar,
         persist: false,
       ),
     );

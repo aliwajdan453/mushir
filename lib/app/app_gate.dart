@@ -11,19 +11,25 @@ import '../modules/onboarding/views/onboarding_page.dart';
 import '../shared/onboarding/view_models/onboarding.dart';
 import 'home_shell.dart';
 
-/// Decides what to show: install, onboarding or the app.
 class AppGate extends ConsumerWidget {
   const AppGate({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return AnimatedSwitcher(
+      duration: AppMotion.of(context, AppMotion.medium),
+      switchInCurve: AppMotion.curve,
+      child: _screen(ref),
+    );
+  }
+
+  Widget _screen(WidgetRef ref) {
     final install = ref.watch(catalogInstallProvider);
     final onboarding = ref.watch(onboardingProvider);
     final installed = install.value?.ready ?? false;
 
-    final Widget screen;
     if (install.hasError && !installed) {
-      screen = ErrorScreen(
+      return ErrorScreen(
         key: const ValueKey('install-error'),
         title: 'Could not set up your library',
         message: 'Check that there is free space on this phone, then retry.',
@@ -31,15 +37,15 @@ class AppGate extends ConsumerWidget {
       );
     } else if (!installed) {
       final progress = install.value?.progress;
-      screen = progress == null
+      return progress == null
           ? const DelayedReveal(
               key: ValueKey('install-wait'),
-              delay: Duration(milliseconds: 400),
+              delay: AppMotion.installReveal,
               child: InstallScreen(progress: null),
             )
           : InstallScreen(key: const ValueKey('install'), progress: progress);
     } else if (onboarding.value == null) {
-      screen = onboarding.hasError
+      return onboarding.hasError
           ? ErrorScreen(
               key: const ValueKey('onboarding-error'),
               title: 'Something went wrong',
@@ -52,15 +58,9 @@ class AppGate extends ConsumerWidget {
               child: SizedBox.expand(),
             );
     } else if (onboarding.value!) {
-      screen = const HomeShell(key: ValueKey('home'));
+      return const HomeShell(key: ValueKey('home'));
     } else {
-      screen = const OnboardingPage(key: ValueKey('onboarding'));
+      return const OnboardingPage(key: ValueKey('onboarding'));
     }
-
-    return AnimatedSwitcher(
-      duration: AppMotion.of(context, AppMotion.medium),
-      switchInCurve: AppMotion.curve,
-      child: screen,
-    );
   }
 }

@@ -167,8 +167,7 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     ]);
   }
 
-  /// Saves the mark. The deck drops the card itself once the mark lands; if
-  /// saving failed the same card is still on top, so bring it back.
+  /// The deck drops the card on success; after a failure bring it back.
   Future<void> _finish(int direction, TitleView title) async {
     try {
       await (direction > 0

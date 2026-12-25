@@ -1,5 +1,4 @@
-// Timing and query-plan checks on the real catalog.
-// Run: CATALOG_DB=/path/to/catalog.db flutter test test/shared/titles/real_catalog_test.dart
+// Run with CATALOG_DB=/path/to/catalog.db; checks timing and query plans.
 import 'dart:io';
 
 import 'package:drift/drift.dart';

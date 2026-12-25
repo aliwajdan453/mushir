@@ -129,7 +129,6 @@ void main() {
           c.read(browseProvider(movies)).value!.titles[4].watched,
           isFalse,
         );
-        // rating stays, so it still fits "watched"? no: watched is false.
         expect(c.read(browseProvider(watched)).value!.titles, isEmpty);
 
         // Entering a filter reloads it.
@@ -275,8 +274,7 @@ void main() {
       await marks().setRating(4, 'movie', 1); // dislikes everything 4 points to
       c.invalidate(deckProvider('movie'));
       final d = await deck();
-      // 11 (rec of 1 and 2) ranks above 20, 10 is cut by the disliked 4,
-      // 12 has no poster, 13 is a weaker similar link.
+      // 11 ranks above 20; 10 is cut by disliked 4; 12 has no poster; 13 weak.
       expect(d.take(3), [11, 20, 13]);
       expect(d, isNot(containsAll([1, 2, 4])));
       // Popular filler may still contain 10; only the related list drops it.

@@ -4,11 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-/// Copies the bundled, split catalog database to disk.
-///
-/// Parts are appended one at a time so the whole file is never in memory. An
-/// interrupted install leaves only `catalog.db.part`, which the next launch
-/// discards and rebuilds; `catalog.db` appears only by atomic rename.
+/// Parts append one at a time; catalog.db appears only by atomic rename.
 class CatalogInstaller {
   CatalogInstaller({
     required this.directory,
@@ -29,8 +25,7 @@ class CatalogInstaller {
   File get _partial => File(p.join(directory.path, 'catalog.db.part'));
   File get _versionFile => File(p.join(directory.path, 'catalog.version'));
 
-  /// Installs when needed. Concurrent callers share one run; a failed run is
-  /// forgotten so the next call retries.
+  /// Concurrent callers share one run; a failed run is forgotten (retry).
   Future<void> ensureInstalled() {
     return _running ??= _run().whenComplete(() => _running = null);
   }

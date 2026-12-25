@@ -5,7 +5,6 @@ import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 
-/// Full-screen failure with a Retry. Never shows raw exception text.
 class ErrorScreen extends StatelessWidget {
   const ErrorScreen({
     super.key,

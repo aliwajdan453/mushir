@@ -10,7 +10,6 @@ import '../../../shared/titles/widgets/poster_image.dart';
 
 const minimumPicks = 3;
 
-/// Sticky bottom bar: count, recent posters, Continue.
 class SelectionBar extends StatelessWidget {
   const SelectionBar({
     super.key,

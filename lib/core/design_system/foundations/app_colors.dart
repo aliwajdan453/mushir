@@ -13,4 +13,11 @@ abstract final class AppColors {
   static const scrim = Color(0x99000000);
   static const onDark = Colors.white;
   static const danger = Color(0xFFB3261E);
+  static const segmentShadow = Color(0x14000000);
+  static const deckCardShadow = Color(0x1F000000);
+  static const deckCaptionScrimStart = Color(0x00000000);
+  static const deckCaptionScrimEnd = Color(0xB3000000);
+  static const backButtonFill = Color(0xE6FFFFFF);
+  static const detailPosterShadow = Color(0x33000000);
+  static const pickSelectedDim = Color(0x73000000);
 }

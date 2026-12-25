@@ -62,6 +62,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     super.dispose();
   }
 
+  void _selectType(String value) {
+    setState(() {
+      _type = value;
+      _genreId = null;
+    });
+  }
+
+  void _onQuery(String text) {
+    _debounce.run(() {
+      if (mounted) setState(() => _text = text.trim());
+    });
+  }
+
   void _maybeLoadMore() {
     if (_loadingMore || !_scroll.hasClients) return;
     if (_lastPage?.hasMore != true) return;
@@ -148,10 +161,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   SegmentOption('tv', 'Shows'),
                 ],
                 selected: _type,
-                onChanged: (value) => setState(() {
-                  _type = value;
-                  _genreId = null;
-                }),
+                onChanged: _selectType,
               ),
             ),
           ),
@@ -160,9 +170,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             child: LibraryControls(
               type: _type,
               search: _search,
-              onQuery: (text) => _debounce.run(() {
-                if (mounted) setState(() => _text = text.trim());
-              }),
+              onQuery: _onQuery,
               filter: _filter,
               onFilter: (value) => setState(() => _filter = value),
               genreId: _genreId,

@@ -18,8 +18,7 @@ const _cardWidth = 112.0;
 const _rail = 10;
 const _enough = 6;
 
-/// "More like this". Titles outside the catalog are shown as non-tappable
-/// cards only when too few in-catalog ones exist.
+/// Non-catalog titles show as non-tappable cards only when few others exist.
 class RelatedRail extends ConsumerWidget {
   const RelatedRail({super.key, required this.id, required this.type});
 

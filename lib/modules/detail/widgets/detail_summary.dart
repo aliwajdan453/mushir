@@ -7,7 +7,6 @@ import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/models/genre_labels.dart';
 import '../../../shared/titles/models/title_view.dart';
 
-/// Rating, genres, tagline and expandable overview.
 class DetailSummary extends StatefulWidget {
   const DetailSummary({super.key, required this.title});
 

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 
-/// Three-column 2:3 poster grid used by onboarding and the library.
 const posterGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
   crossAxisCount: 3,
   mainAxisSpacing: AppSpace.s12,
@@ -15,7 +14,6 @@ const posterGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
 double posterCellWidth(double screenWidth) =>
     (screenWidth - 2 * AppSpace.page - 2 * AppSpace.s12) / 3;
 
-/// Static placeholder cells while a first page loads.
 class PosterGridSkeleton extends StatelessWidget {
   const PosterGridSkeleton({super.key});
 

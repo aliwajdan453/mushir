@@ -4,8 +4,7 @@ import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/router/overlay_navigation.dart';
 
-/// Round back button over the backdrop. Once the backdrop has scrolled away a
-/// canvas bar fades in behind it so it never sits on top of content.
+/// Once the backdrop scrolls away a canvas bar fades in behind the button.
 class DetailBackButton extends StatelessWidget {
   const DetailBackButton({super.key, required this.scroll});
 
@@ -61,7 +60,7 @@ class DetailBackButton extends StatelessWidget {
                   width: AppSpace.minTarget,
                   height: AppSpace.minTarget,
                   decoration: const BoxDecoration(
-                    color: Color(0xE6FFFFFF),
+                    color: AppColors.backButtonFill,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(

@@ -27,7 +27,6 @@ class DetailPage extends ConsumerStatefulWidget {
   final String type;
   final Object heroTag;
 
-  /// List-level data shown at once while the full record loads.
   final TitleView? seed;
 
   @override
@@ -52,6 +51,10 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     super.dispose();
   }
 
+  void _onPop(bool didPop, Object? result) {
+    if (didPop) ScaffoldMessenger.of(context).clearSnackBars();
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = widget.id;
@@ -71,9 +74,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         );
       },
       child: PopScope(
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) ScaffoldMessenger.of(context).clearSnackBars();
-        },
+        onPopInvokedWithResult: _onPop,
         child: Scaffold(
           body: Stack(
             children: [

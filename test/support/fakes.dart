@@ -44,7 +44,6 @@ TitleView fakeTitle(
   rating: rating,
 );
 
-/// Everything a field the UI treats as optional, left empty.
 TitleView bareTitle() => const TitleView(
   id: 7,
   type: 'movie',
@@ -147,7 +146,6 @@ Future<void> loadFonts() async {
   await loader.load();
 }
 
-/// Home screen of the app with every provider the UI reads replaced.
 Widget testApp({
   Widget? home,
   Override? install,

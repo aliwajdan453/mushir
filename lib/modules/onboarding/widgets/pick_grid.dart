@@ -6,7 +6,6 @@ import '../../../shared/titles/widgets/poster_grid.dart';
 import '../models/pick_selection.dart';
 import 'pick_tile.dart';
 
-/// Sliver grid of selectable posters; rebuilds on selection changes.
 class PickGrid extends StatelessWidget {
   const PickGrid({super.key, required this.titles, required this.selection});
 

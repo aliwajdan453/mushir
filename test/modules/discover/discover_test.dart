@@ -6,7 +6,6 @@ import '../../support/fakes.dart';
 void main() {
   setUpAll(loadFonts);
 
-  // Taps watched on a failing deck and waits until the error snackbar shows.
   Future<void> failToSave(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('deck-watched')));
     for (var i = 0; i < 40 && find.byType(SnackBar).evaluate().isEmpty; i++) {

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_motion.dart';
 
-/// Tap target with a subtle press scale and a button semantics role.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
@@ -33,6 +32,11 @@ class _PressableState extends State<Pressable> {
     if (_down != value) setState(() => _down = value);
   }
 
+  void _tap() {
+    if (widget.haptic) HapticFeedback.selectionClick();
+    widget.onTap!();
+  }
+
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
@@ -48,15 +52,10 @@ class _PressableState extends State<Pressable> {
         onTapDown: enabled ? (_) => _set(true) : null,
         onTapUp: enabled ? (_) => _set(false) : null,
         onTapCancel: enabled ? () => _set(false) : null,
-        onTap: enabled
-            ? () {
-                if (widget.haptic) HapticFeedback.selectionClick();
-                widget.onTap!();
-              }
-            : null,
+        onTap: enabled ? _tap : null,
         child: AnimatedScale(
           scale: _down ? widget.pressedScale : 1,
-          duration: AppMotion.of(context, const Duration(milliseconds: 90)),
+          duration: AppMotion.of(context, AppMotion.press),
           curve: Curves.easeOut,
           child: widget.child,
         ),

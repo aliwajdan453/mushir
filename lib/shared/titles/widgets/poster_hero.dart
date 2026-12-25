@@ -1,10 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Hero that is skipped when the user asked for reduced motion.
-///
-/// It owns the rounded clip of its poster ([radius]); the child must not clip
-/// itself. During a flight the clip radius moves between the radii of the two
-/// heroes, so the poster never flies square or snaps at landing.
+/// Owns the rounded clip of the poster ([radius]); the child must not clip.
 class PosterHero extends StatelessWidget {
   const PosterHero({
     super.key,
@@ -18,8 +14,7 @@ class PosterHero extends StatelessWidget {
   final double radius;
   final Widget child;
 
-  /// Keeps the poster visible in the source while a copy flies, so the
-  /// surrounding card does not show a hole.
+  /// Keeps the poster visible in the source while a copy flies.
   final bool keepInPlace;
 
   Widget _clipped(Widget child) =>
@@ -41,8 +36,7 @@ class PosterHero extends StatelessWidget {
       flightShuttleBuilder: (_, animation, direction, fromContext, toContext) {
         final from = _of(fromContext);
         final to = _of(toContext);
-        // The route animation runs 0 (list side) to 1 (detail side) in both
-        // directions. On push the from-hero is the list one, on pop the detail.
+        // Route runs 0 (list) to 1 (detail) both ways; on pop from is detail.
         final push = direction == HeroFlightDirection.push;
         final listRadius = (push ? from : to).radius;
         final detailRadius = (push ? to : from).radius;

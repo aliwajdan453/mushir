@@ -4,7 +4,6 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
 
-/// Quiet centred message with an optional action.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,

@@ -20,15 +20,17 @@ class RoundAction extends StatelessWidget {
   final VoidCallback onPressed;
   final bool filled;
 
+  void _press() {
+    HapticFeedback.selectionClick();
+    onPressed();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Pressable(
       semanticLabel: label,
       pressedScale: 0.94,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onPressed();
-      },
+      onTap: _press,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

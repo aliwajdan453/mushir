@@ -68,8 +68,7 @@ class TitleRepository {
     return rows.map(_toView).toList();
   }
 
-  /// The SQL behind [browse]; null when the search text has no searchable
-  /// characters (so nothing can match).
+  /// The SQL behind [browse]; null when the text has nothing searchable.
   @visibleForTesting
   static ({String sql, List<Variable> variables})? browseStatement(
     BrowseQuery query, {
@@ -116,8 +115,7 @@ class TitleRepository {
       vars.add(Variable(match));
     }
     if (query.genreId != null) {
-      // A big genre is best found by walking the sort index and probing; a
-      // small one by listing its members first.
+      // Big genre: walk the sort index and probe; small: list members first.
       where.add(
         bigGenre
             ? 'EXISTS (SELECT 1 FROM catalog.title_genres g WHERE g.type = ? '
@@ -252,9 +250,7 @@ class TitleRepository {
     return rows.map(_toView).toList();
   }
 
-  /// Unseen titles the user's liked titles point to, best first. Liked means
-  /// watched with no rating or 4+; titles linked from a disliked (rating <= 2)
-  /// title are dropped. Related rows are only read by source title.
+  /// Unseen titles linked from liked ones (watched, unrated or 4+), best first.
   Future<List<TitleView>> candidatesFor({
     required String type,
     int limit = 30,
@@ -274,7 +270,6 @@ class TitleRepository {
     return rows.map(_toView).toList();
   }
 
-  /// Most popular titles the user has not marked, skipping [exclude].
   Future<List<TitleView>> popularUnseen({
     required String type,
     required int limit,
@@ -345,8 +340,7 @@ class TitleRepository {
     notInterested: Value(mark.notInterested),
   );
 
-  /// Marks every pick watched (keeping existing ratings) and stores [flag]
-  /// in the same transaction.
+  /// Marks every pick watched, keeping ratings, and stores [flag] atomically.
   Future<void> markAllWatched(
     Iterable<({int id, String type})> picks, {
     required String flag,
@@ -383,8 +377,7 @@ class TitleRepository {
         );
   }
 
-  /// Upserts only the columns given: `insertOnConflictUpdate` updates just the
-  /// present values, so absent ones keep what the row already holds.
+  /// Writes only the given columns; absent ones keep the row's values.
   Future<void> _write(
     int id,
     String type, {

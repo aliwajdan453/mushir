@@ -1,8 +1,4 @@
-/// Turns free user text into a safe FTS5 MATCH expression, or null when the
-/// text holds nothing searchable (empty, only symbols or emoji).
-///
-/// Only letters and digits survive, each token is quoted and prefix-matched,
-/// so FTS operators and quotes in user input can never reach the parser.
+/// Free text to a safe FTS5 MATCH expression, or null if nothing searchable.
 String? ftsMatch(String input) {
   final tokens = _tokens(input);
   if (tokens.isEmpty) return null;
@@ -16,9 +12,7 @@ List<String> _tokens(String input) => RegExp(
   unicode: true,
 ).allMatches(input).map((m) => m.group(0)!).take(8).toList();
 
-/// The character when the search is just one letter or digit. FTS has no
-/// prefix index for one character and would scan every term, so the caller
-/// uses a cheap title-prefix match instead.
+/// The char when the search is one letter or digit; FTS has no 1-char prefix.
 String? singleCharSearch(String input) {
   final tokens = _tokens(input);
   return tokens.length == 1 && tokens.first.runes.length == 1
@@ -26,6 +20,5 @@ String? singleCharSearch(String input) {
       : null;
 }
 
-/// Escapes `%`, `_` and `\` for a LIKE ... ESCAPE '\' pattern.
 String likeEscape(String input) =>
     input.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');

@@ -10,8 +10,7 @@ part '../../../generated/modules/detail/providers/title_detail_providers.g.dart'
 
 @riverpod
 Future<TitleView?> titleById(Ref ref, int id, String type) async {
-  // Re-reads this one row when its own mark changes; other titles' marks do
-  // not rebuild it, and the previous value stays visible meanwhile.
+  // Re-reads only when this title's mark changes; old value stays meanwhile.
   ref.watch(
     marksProvider.select(
       (batch) => batch.where((m) => m.id == id && m.type == type).firstOrNull,

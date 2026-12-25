@@ -16,6 +16,11 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final String hint;
 
+  void _clear() {
+    controller.clear();
+    onChanged('');
+  }
+
   @override
   Widget build(BuildContext context) {
     return TextField(
@@ -37,10 +42,7 @@ class SearchField extends StatelessWidget {
               ? const SizedBox.shrink()
               : IconButton(
                   tooltip: 'Clear search',
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
+                  onPressed: _clear,
                   icon: const Icon(
                     Icons.cancel_rounded,
                     size: 20,

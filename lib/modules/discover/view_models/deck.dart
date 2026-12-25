@@ -9,8 +9,7 @@ part '../../../generated/modules/discover/view_models/deck.g.dart';
 const _target = 30;
 const _refillBelow = 15;
 
-/// A rolling queue of unseen titles. Refills only append, so the card the
-/// user is looking at never moves.
+/// Refills only append, so the card the user is looking at never moves.
 @riverpod
 class Deck extends _$Deck {
   final _gone = <int>{}; // removed this session; never offered again
@@ -26,7 +25,6 @@ class Deck extends _$Deck {
     return _fetch(const [], _target);
   }
 
-  /// Drops a card without marking it.
   void remove(int id) {
     final current = state.value;
     if (current == null) return;
@@ -82,7 +80,7 @@ class Deck extends _$Deck {
     }
   }
 
-  /// Returns [existing] plus up to [count] new cards: related first, then popular.
+  /// [existing] plus up to [count] new cards: related first, then popular.
   Future<List<TitleView>> _fetch(List<TitleView> existing, int count) async {
     final repo = await ref.read(titleRepositoryProvider.future);
     final skip = {..._gone, for (final t in existing) t.id};

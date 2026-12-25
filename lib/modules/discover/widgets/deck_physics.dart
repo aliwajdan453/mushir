@@ -10,8 +10,7 @@ class DragSample {
   final Duration? time;
 }
 
-/// Velocity over the last ~90 ms of the drag, which is steadier than the
-/// platform estimate for short flicks.
+/// Velocity over the last ~90 ms; steadier than the platform one for flicks.
 Offset releaseVelocity(List<DragSample> samples, DragEndDetails details) {
   if (samples.length >= 2) {
     final last = samples.last;

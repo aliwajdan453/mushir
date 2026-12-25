@@ -4,7 +4,6 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
 
-/// Full-width ink button; [filled] false gives the white secondary style.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,

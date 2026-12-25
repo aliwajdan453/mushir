@@ -32,8 +32,6 @@ class AppState extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
-  /// Opens the writable user database with the read-only catalog attached as
-  /// `catalog`.
   factory AppDatabase.open({
     required String userPath,
     required String catalogPath,
@@ -65,8 +63,7 @@ class AppDatabase extends _$AppDatabase {
   );
 }
 
-/// Attaches the catalog as schema `catalog`. URI filenames (`mode=ro`) are not
-/// enabled in the bundled SQLite, so the app relies on never writing to it.
+/// Attaches the catalog as `catalog`; it is not read-only, so never write.
 void attachCatalog(Database raw, String catalogPath) {
   raw.execute('ATTACH DATABASE ? AS catalog', [catalogPath]);
 }

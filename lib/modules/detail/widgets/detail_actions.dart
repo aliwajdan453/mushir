@@ -9,7 +9,6 @@ import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/view_models/marks.dart';
 
-/// Watched / not interested toggles and the 5-star rating.
 class DetailActions extends ConsumerWidget {
   const DetailActions({super.key, required this.title});
 

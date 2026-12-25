@@ -19,7 +19,6 @@ const _sortLabels = <BrowseSort, String>{
   BrowseSort.newest: 'Newest',
 };
 
-/// Search + sort, status chips and genre chips.
 class LibraryControls extends StatelessWidget {
   const LibraryControls({
     super.key,

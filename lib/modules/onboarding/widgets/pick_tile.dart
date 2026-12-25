@@ -23,6 +23,11 @@ class PickTile extends StatelessWidget {
   final double cacheWidth;
   final VoidCallback onToggle;
 
+  void _toggle() {
+    HapticFeedback.lightImpact();
+    onToggle();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Pressable(
@@ -32,10 +37,7 @@ class PickTile extends StatelessWidget {
         status: selected ? 'selected' : null,
       ),
       selected: selected,
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onToggle();
-      },
+      onTap: _toggle,
       child: AnimatedScale(
         scale: selected ? 0.94 : 1,
         duration: AppMotion.of(context, AppMotion.quick),
@@ -53,7 +55,7 @@ class PickTile extends StatelessWidget {
                 duration: AppMotion.of(context, AppMotion.quick),
                 decoration: BoxDecoration(
                   color: selected
-                      ? const Color(0x73000000)
+                      ? AppColors.pickSelectedDim
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppRadius.poster),
                 ),

@@ -82,4 +82,11 @@ abstract final class AppText {
     letterSpacing: -0.1,
     color: AppColors.ink,
   );
+  static const stamp = TextStyle(
+    fontFamily: _family,
+    color: AppColors.onDark,
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 1.2,
+  );
 }
