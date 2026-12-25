@@ -57,5 +57,6 @@ linter:
     prefer_asserts_in_initializer_lists: true
     flutter_style_todos: true
     directives_ordering: true
+    prefer_relative_imports: true
     avoid_redundant_argument_values: true
     always_put_required_named_parameters_first: true
