@@ -5,13 +5,14 @@ import '../../../core/design_system/components/pressable.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../../../core/router/app_navigator.dart';
 import '../../../shared/titles/models/title_format.dart';
 import '../../../shared/titles/models/title_view.dart';
+import '../../../shared/titles/navigation/open_title.dart';
 import '../../../shared/titles/widgets/poster_hero.dart';
 import '../../../shared/titles/widgets/poster_image.dart';
 import '../../../shared/titles/widgets/watched_badge.dart';
 import '../providers/title_detail_providers.dart';
-import '../views/detail_page.dart';
 
 const _cardWidth = 112.0;
 const _rail = 10;
@@ -63,13 +64,13 @@ class RelatedRail extends ConsumerWidget {
   }
 }
 
-class RelatedCard extends StatelessWidget {
+class RelatedCard extends ConsumerWidget {
   const RelatedCard({super.key, required this.item});
 
   final RelatedTitle item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final year = yearLabel(null, item.year);
     final tag = 'related-${item.type}-${item.id}';
     final card = SizedBox(
@@ -134,12 +135,9 @@ class RelatedCard extends StatelessWidget {
     return Pressable(
       key: ValueKey('related-${item.type}-${item.id}'),
       semanticLabel: label,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              DetailPage(id: item.id, type: item.type, heroTag: tag),
-        ),
-      ),
+      onTap: () => ref
+          .read(appNavigatorProvider)
+          .openTitle(id: item.id, type: item.type, heroTag: tag),
       child: card,
     );
   }

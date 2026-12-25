@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
+import '../../../core/router/overlay_navigation.dart';
 
 /// Round back button over the backdrop. Once the backdrop has scrolled away a
 /// canvas bar fades in behind it so it never sits on top of content.
@@ -51,11 +52,11 @@ class DetailBackButton extends StatelessWidget {
               button: true,
               label: 'Back',
               excludeSemantics: true,
-              onTap: () => Navigator.of(context).maybePop(),
+              onTap: () => context.goBack(),
               child: GestureDetector(
                 key: const ValueKey('detail-back'),
                 behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(context).maybePop(),
+                onTap: () => context.goBack(),
                 child: Container(
                   width: AppSpace.minTarget,
                   height: AppSpace.minTarget,

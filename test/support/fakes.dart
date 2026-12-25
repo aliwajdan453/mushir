@@ -4,15 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:movies_app/app/app_gate.dart';
 import 'package:movies_app/core/catalog/catalog_install_provider.dart';
 import 'package:movies_app/core/catalog/catalog_install_state.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
+import 'package:movies_app/core/router/route_paths.dart';
+import 'package:movies_app/core/router/routes.dart';
 import 'package:movies_app/modules/detail/providers/title_detail_providers.dart';
 import 'package:movies_app/modules/discover/view_models/deck.dart';
 import 'package:movies_app/modules/onboarding/providers/onboarding_picks_provider.dart';
-import 'package:movies_app/modules/onboarding/view_models/onboarding.dart';
+import 'package:movies_app/shared/onboarding/view_models/onboarding.dart';
 import 'package:movies_app/shared/titles/models/browse_query.dart';
 import 'package:movies_app/shared/titles/models/title_view.dart';
 import 'package:movies_app/shared/titles/view_models/browse.dart';
@@ -181,17 +183,36 @@ Widget testApp({
     related ??
         relatedTitlesProvider.overrideWith((ref, arg) => <RelatedTitle>[]),
   ];
+  if (home != null) {
+    overrides.add(
+      appRouterProvider.overrideWith((ref) {
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: AppRoutePaths.home,
+              builder: (context, state) => home,
+            ),
+            titleRoute(),
+          ],
+        );
+        ref.onDispose(router.dispose);
+        return router;
+      }),
+    );
+  }
   return ProviderScope(
     overrides: overrides,
-    child: MaterialApp(
-      theme: buildAppTheme(),
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        minScaleFactor: 1,
-        maxScaleFactor: 2,
-        child: child!,
+    child: Consumer(
+      builder: (context, ref, _) => MaterialApp.router(
+        routerConfig: ref.watch(appRouterProvider),
+        theme: buildAppTheme(),
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          minScaleFactor: 1,
+          maxScaleFactor: 2,
+          child: child!,
+        ),
       ),
-      home: home ?? const AppGate(),
     ),
   );
 }

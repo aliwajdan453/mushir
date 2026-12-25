@@ -4,6 +4,7 @@ import '../../../core/design_system/components/star_rating.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../../../core/router/overlay_navigation.dart';
 
 /// Returns the chosen rating, or null if dismissed. Tapping the current
 /// value returns 0, which callers treat as "clear".
@@ -57,7 +58,7 @@ class _RatingSheet extends StatelessWidget {
             const SizedBox(height: AppSpace.s12),
             StarRating(
               rating: current,
-              onChanged: (value) => Navigator.of(context).pop(value ?? 0),
+              onChanged: (value) => context.dismissOverlay(value ?? 0),
             ),
           ],
         ),

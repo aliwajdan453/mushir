@@ -7,7 +7,7 @@ import 'package:movies_app/core/database/app_database_provider.dart';
 import 'package:movies_app/modules/detail/providers/title_detail_providers.dart';
 import 'package:movies_app/modules/discover/view_models/deck.dart';
 import 'package:movies_app/modules/onboarding/providers/onboarding_picks_provider.dart';
-import 'package:movies_app/modules/onboarding/view_models/onboarding.dart';
+import 'package:movies_app/shared/onboarding/view_models/onboarding.dart';
 import 'package:movies_app/shared/titles/models/browse_query.dart';
 import 'package:movies_app/shared/titles/providers/title_repository_provider.dart';
 import 'package:movies_app/shared/titles/repo/search_query.dart';

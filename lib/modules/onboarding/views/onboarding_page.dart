@@ -10,13 +10,13 @@ import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../core/utils/debouncer.dart';
+import '../../../shared/onboarding/view_models/onboarding.dart';
 import '../../../shared/titles/models/browse_query.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/view_models/browse.dart';
 import '../../../shared/titles/widgets/poster_grid.dart';
 import '../models/pick_selection.dart';
 import '../providers/onboarding_picks_provider.dart';
-import '../view_models/onboarding.dart';
 import '../widgets/pick_grid.dart';
 import '../widgets/selection_bar.dart';
 

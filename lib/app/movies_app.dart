@@ -1,15 +1,17 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/foundations/app_theme.dart';
-import 'app_gate.dart';
+import '../core/router/routes.dart';
 
-class MoviesApp extends StatelessWidget {
+class MoviesApp extends ConsumerWidget {
   const MoviesApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      routerConfig: ref.watch(appRouterProvider),
       title: 'Movies',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
@@ -21,7 +23,6 @@ class MoviesApp extends StatelessWidget {
           child: child!,
         ),
       ),
-      home: const AppGate(),
     );
   }
 }

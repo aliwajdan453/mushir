@@ -5,10 +5,11 @@ import '../../../core/design_system/components/app_snack.dart';
 import '../../../core/design_system/components/empty_state.dart';
 import '../../../core/design_system/components/segmented_tabs.dart';
 import '../../../core/design_system/foundations/app_space.dart';
+import '../../../core/router/app_navigator.dart';
 import '../../../shared/titles/models/title_view.dart';
+import '../../../shared/titles/navigation/open_title.dart';
 import '../../../shared/titles/view_models/marks.dart';
 import '../../../shared/titles/widgets/rating_sheet.dart';
-import '../../detail/views/detail_page.dart';
 import '../view_models/deck.dart';
 import '../widgets/swipe_deck.dart';
 
@@ -58,16 +59,14 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
   }
 
   void _open(TitleView title) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DetailPage(
+    ref
+        .read(appNavigatorProvider)
+        .openTitle(
           id: title.id,
           type: title.type,
           seed: title,
           heroTag: 'discover-${title.type}-${title.id}',
-        ),
-      ),
-    );
+        );
   }
 
   @override

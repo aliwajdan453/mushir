@@ -7,8 +7,8 @@ import '../core/design_system/foundations/app_motion.dart';
 import '../modules/launch/widgets/delayed_reveal.dart';
 import '../modules/launch/widgets/error_screen.dart';
 import '../modules/launch/widgets/install_screen.dart';
-import '../modules/onboarding/view_models/onboarding.dart';
 import '../modules/onboarding/views/onboarding_page.dart';
+import '../shared/onboarding/view_models/onboarding.dart';
 import 'home_shell.dart';
 
 /// Decides what to show: install, onboarding or the app.

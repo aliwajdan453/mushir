@@ -1,9 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../shared/titles/providers/title_repository_provider.dart';
-import '../../../shared/titles/view_models/marks.dart';
+import '../../titles/providers/title_repository_provider.dart';
+import '../../titles/view_models/marks.dart';
 
-part '../../../generated/modules/onboarding/view_models/onboarding.g.dart';
+part '../../../generated/shared/onboarding/view_models/onboarding.g.dart';
 
 const onboardingFlag = 'onboarding_done';
 

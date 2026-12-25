@@ -5,13 +5,15 @@ import '../../../core/design_system/components/empty_state.dart';
 import '../../../core/design_system/components/segmented_tabs.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
+import '../../../core/router/app_navigator.dart';
+import '../../../core/router/overlay_navigation.dart';
 import '../../../core/utils/debouncer.dart';
+import '../../../shared/onboarding/view_models/onboarding.dart';
 import '../../../shared/titles/models/browse_query.dart';
 import '../../../shared/titles/models/title_view.dart';
+import '../../../shared/titles/navigation/open_title.dart';
 import '../../../shared/titles/view_models/browse.dart';
 import '../../../shared/titles/widgets/poster_grid.dart';
-import '../../detail/views/detail_page.dart';
-import '../../onboarding/view_models/onboarding.dart';
 import '../widgets/library_controls.dart';
 import '../widgets/library_empty.dart';
 import '../widgets/library_grid.dart';
@@ -73,16 +75,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 
   void _open(TitleView title) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DetailPage(
+    ref
+        .read(appNavigatorProvider)
+        .openTitle(
           id: title.id,
           type: title.type,
           seed: title,
           heroTag: 'library-${title.type}-${title.id}',
-        ),
-      ),
-    );
+        );
   }
 
   Future<void> _onMenu(LibraryMenuAction action) async {
@@ -93,12 +93,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         content: const Text('You will pick what you have watched again.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => context.dismissOverlay(false),
             child: const Text('Cancel'),
           ),
           TextButton(
             key: const ValueKey('redo-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => context.dismissOverlay(true),
             child: const Text('Redo'),
           ),
         ],
