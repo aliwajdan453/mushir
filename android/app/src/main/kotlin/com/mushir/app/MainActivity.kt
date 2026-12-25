@@ -1,4 +1,4 @@
-package com.moviesapp.movies_app
+package com.mushir.app
 
 import io.flutter.embedding.android.FlutterActivity
 

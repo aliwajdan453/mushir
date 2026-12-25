@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.moviesapp.movies_app"
+    namespace = "com.mushir.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.moviesapp.movies_app"
+        applicationId = "com.mushir.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

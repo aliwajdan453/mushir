@@ -12,7 +12,7 @@ class MoviesApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       routerConfig: ref.watch(appRouterProvider),
-      title: 'Movies',
+      title: 'Mushir',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(

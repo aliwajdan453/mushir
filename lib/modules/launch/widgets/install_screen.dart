@@ -4,7 +4,6 @@ import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 
-/// First-run screen: app name, one line, determinate progress.
 class InstallScreen extends StatelessWidget {
   const InstallScreen({super.key, required this.progress});
 
@@ -25,7 +24,7 @@ class InstallScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'Movies',
+                    'Mushir',
                     textAlign: TextAlign.center,
                     style: AppText.largeTitle,
                   ),
