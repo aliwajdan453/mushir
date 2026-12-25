@@ -53,7 +53,8 @@ channel for them.
 - Its state is the latest batch of changes, a fresh list each time. It is not
   the list of all marks.
 - `Browse` and `Deck` call `ref.listen(marksProvider, ...)` and patch their own
-  state in place. Opening a rating sheet or undoing never reloads a list.
+  state in place. Marking a title does not reload the whole list, except when a filtered
+  list gains a title it did not have.
 - `titleById` uses `marksProvider.select(...)` so only the changed title is
   re-read:
 

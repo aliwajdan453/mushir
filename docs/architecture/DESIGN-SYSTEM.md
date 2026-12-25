@@ -1,6 +1,6 @@
 # Design system
 
-The design system is in `lib/core/design_system/`. It is the app's own, built
+Mushir's design system is in `lib/core/design_system/`. It is built
 on `material_ui`, with the Plus Jakarta Sans font.
 
 ```

@@ -1,6 +1,6 @@
 # Mushir
 
-An offline Flutter app for Android and iPhone. It ships a movie and TV
+Mushir is an offline Flutter app for Android and iPhone. It ships a movie and TV
 catalog on the device, lets you mark what you have seen, and suggests what to
 watch next from that history. Repository:
 https://github.com/aliwajdan453/movies_suggesitions_app
@@ -12,8 +12,8 @@ loading poster images from `image.tmdb.org`.
 
 - First launch copies the bundled catalog to disk, with a progress screen.
 - Onboarding: pick titles you have already seen, or skip.
-- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass,
-  rate, or undo.
+- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass
+  or rate.
 - Library: browse, search, filter (all, watched, rated, not interested), filter
   by genre and sort (popular, top rated, newest).
 - Detail: poster, summary, credits and related titles. Rate 1 to 5, mark
@@ -134,6 +134,7 @@ Planned, not built:
   be settled first.
 - A native Cupertino look on iOS. `cupertino_ui` is a dependency but no screen
   uses it yet.
+- Undo in Discover. The logic exists (`Marks.restore`), but no screen offers it.
 - An in-app credit for TMDB (an About screen). Today the notice is only in
   this README.
 - Release signing: release builds still use the debug keys.

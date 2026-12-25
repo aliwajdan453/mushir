@@ -1,6 +1,6 @@
 # Catalog
 
-The catalog is a read-only SQLite file of movies and TV titles. It is bundled
+Mushir's catalog is a read-only SQLite file of movies and TV titles. It is bundled
 as asset parts, copied to disk on first launch and attached to the user
 database as schema `catalog`. It is not in this repo (see Data terms).
 

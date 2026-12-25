@@ -1,5 +1,7 @@
 # Architecture
 
+How Mushir's code is organised.
+
 ## Layout
 
 ```

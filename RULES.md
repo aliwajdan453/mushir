@@ -1,6 +1,6 @@
 # RULES.md
 
-How an agent works in this repo, from first message to final report. Facts and
+How an agent works on Mushir, from first message to final report. Facts and
 hard rules are in [AGENTS.md](AGENTS.md).
 
 ## 1. Before starting

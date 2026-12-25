@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Facts and hard rules for any agent working in this repo. The workflow is in
+Facts and hard rules for any agent working on Mushir. The workflow is in
 [RULES.md](RULES.md).
 
 ## Project
 
-Offline Flutter app (Android and iPhone only) that suggests movies and TV from
+Mushir is an offline Flutter app (Android and iPhone only) that suggests movies and TV from
 what the user has watched. Riverpod 3 codegen, drift/SQLite, freezed, go_router,
 `material_ui`. No backend, accounts or localisation. The only network use is
 poster images from image.tmdb.org. The catalog is not in git; the app shows

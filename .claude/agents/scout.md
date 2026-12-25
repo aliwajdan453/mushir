@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: haiku
 ---
 
-You are a read-only scout for this Flutter repo.
+You are a read-only scout for Mushir, a Flutter app.
 
 - Read `AGENTS.md` first. Do not edit, create or delete files. Use Bash only
   for read-only commands (`ls`, `find`, `grep`, `git log`, `git diff`).

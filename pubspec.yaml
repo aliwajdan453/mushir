@@ -1,5 +1,5 @@
 name: movies_app
-description: "Browse a bundled movie and TV catalog, keep track of what you watched and get suggestions."
+description: "Mushir suggests movies and TV shows from a catalog on your phone, based on what you watched and rated."
 publish_to: 'none'
 
 version: 1.0.0+1

@@ -1,11 +1,11 @@
 ---
 name: builder
-description: Builder for scoped edits and tests in this Flutter repo. Give it a file list, rules and a word cap.
+description: Builder for scoped edits and tests in Mushir. Give it a file list, rules and a word cap.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---
 
-You make scoped edits in this Flutter repo.
+You make scoped edits in Mushir, a Flutter app.
 
 1. Read `AGENTS.md`, `RULES.md` and the docs in `docs/architecture/` that
    cover your task before you edit.
