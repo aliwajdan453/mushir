@@ -11,6 +11,7 @@ import '../widgets/back_button.dart';
 import '../widgets/detail_actions.dart';
 import '../widgets/detail_credits.dart';
 import '../widgets/detail_header.dart';
+import '../widgets/detail_list_actions.dart';
 import '../widgets/detail_summary.dart';
 import '../widgets/related_rail.dart';
 
@@ -123,7 +124,14 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                     color: AppColors.ink,
                   ),
                 ),
-              Positioned.fill(child: DetailBackButton(scroll: _scroll)),
+              Positioned.fill(
+                child: DetailBackButton(
+                  scroll: _scroll,
+                  trailing: title == null
+                      ? null
+                      : DetailListActions(title: title),
+                ),
+              ),
             ],
           ),
         ),

@@ -6,9 +6,10 @@ import '../../../core/router/overlay_navigation.dart';
 
 /// Once the backdrop scrolls away a canvas bar fades in behind the button.
 class DetailBackButton extends StatelessWidget {
-  const DetailBackButton({super.key, required this.scroll});
+  const DetailBackButton({super.key, required this.scroll, this.trailing});
 
   final ScrollController scroll;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +74,17 @@ class DetailBackButton extends StatelessWidget {
             ),
           ),
         ),
+        if (trailing != null)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.s8),
+                child: trailing,
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -87,7 +87,7 @@ Review is trimmed; blank becomes null. Rating outside 1 to 5 is ignored.
 - `showRatingSheet(context, {required String title, required int? rating, required String? review})` returns `Future<RatingResult?>`; `typedef RatingResult = ({int? rating, String? review})`. Null means dismissed, nothing saved. Stars change local state only. Once there is a rating or a review, a multi-line box (key `review-field`, max 1000) and "Save" (key `rating-save`) appear.
 - Prompt: 1 or 2 "What didn't you like?", 3 or none "What did you think?", 4 or 5 "What did you like?". The label adds "(optional)".
 - Both callers save with `Marks.rateAndReview`.
-- Detail: second button row "Watchlist" (key `detail-watchlist`, add/check bookmark icon, disabled when watched) and "Favorite" (key `detail-favorite`, heart outline/filled), exposing selected state to semantics.
+- Detail (changed by the maintainer after review): the top bar has "Watchlist" (key `detail-watchlist`, bookmark outline/filled, disabled when watched) and "Favorite" (key `detail-favorite`, heart outline/filled), exposing selected state to semantics.
 - Detail stars still save at once with `setRating`. When a rating or review exists, `ReviewCard` (key `detail-review`) shows the review, or the prompt, and opens the sheet.
 
 **Tests:** rating with and without text; dismissal saves nothing; prompt per rating; clearing the text returns null; Save stays visible above a 300 pt keyboard on 375x667; detail toggles log correctly; watchlist disabled when watched; review card shows text and opens the sheet.
