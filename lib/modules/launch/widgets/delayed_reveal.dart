@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'launch_mark.dart';
+import '../../../core/design_system/foundations/app_motion.dart';
 
-/// Launch mark first, child after [delay], so a fast start never flashes.
+/// Shows nothing for [delay], then fades [child] in.
 class DelayedReveal extends StatefulWidget {
   const DelayedReveal({super.key, required this.child, required this.delay});
 
@@ -35,6 +35,12 @@ class _DelayedRevealState extends State<DelayedReveal> {
 
   @override
   Widget build(BuildContext context) {
-    return _shown ? widget.child : const LaunchMark();
+    if (!_shown) return const SizedBox.shrink();
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: AppMotion.of(context, AppMotion.medium),
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: widget.child,
+    );
   }
 }
