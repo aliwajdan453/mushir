@@ -95,3 +95,25 @@ Review is trimmed; blank becomes null. Rating outside 1 to 5 is ignored.
 ## Task 6: Integration (lead)
 
 `bash tool/verify.sh`; docs; real catalog test; on the Opt simulator: fresh install to home, watchlist, favorite, review, restart, v2 upgrade, newest titles from list to detail, poster files on disk, expiry after ageing the cache.
+
+## Task 7: Masonry grid and page transition
+
+**Files:** create `lib/shared/titles/widgets/masonry_delegate.dart`, `lib/core/design_system/components/poster_page.dart`, `test/shared/titles/masonry_delegate_test.dart`, `test/core/design_system/poster_page_test.dart`; modify `lib/shared/titles/widgets/{poster_grid,poster_hero,poster_tile,title_grid}.dart`, `lib/modules/onboarding/widgets/pick_grid.dart`, `lib/core/router/routes.dart`, `lib/core/design_system/foundations/app_motion.dart`, `lib/modules/detail/views/detail_page.dart`, `lib/modules/detail/widgets/detail_header.dart`, `test/shared/titles/poster_hero_test.dart`, `docs/architecture/DESIGN-SYSTEM.md`.
+
+- `PosterMasonryDelegate extends SliverGridDelegate`: 3 columns, gap `AppSpace.s12`, item `i` in column `i % 3`, row `i ~/ 3`. Heights are cell width times a factor from `[1.5, 1.75, 1.6]`, index `(row + column) % 3`, so every 3 rows the columns line up again. Geometry and the min/max index for an offset are closed form: no loop over all items. It replaces `posterGridDelegate` everywhere, the skeleton included. Decode width covers the tallest tile (`cell * 1.75 / 1.5`).
+- `PosterPage<T> extends Page<T>` with a `PageRoute`: on push and pop the page fades (`AppMotion.page` 350 ms in, `AppMotion.medium` out) and does not slide. The page below does not move. On iOS the edge swipe works through `CupertinoRouteTransitionMixin.buildPageTransitions` and slides with the finger, no fade. `titleRoute()` uses it through `pageBuilder` with `state.pageKey`.
+- `PosterHero`: straight path (`RectTween`), no flight during a swipe. The grid tile's rating or watched mark is inside the hero, so it never floats alone over an empty cell.
+- `DetailHeader` poster: `HeroMode(enabled:)` is false once the poster has scrolled out of view, so the page only fades.
+
+**Tests:** delegate: no overlaps, 12 gap, columns aligned every 9 items, indices correct at random offsets against brute force, last partial rows; push and pop: page below keeps its position, detail fades, hero flies; scrolled detail pops with no flight; iOS swipe drags the page with the finger, no hero, and cancel returns to detail; back works on Android; reduced motion has no hero.
+
+## Task 8: Native splash
+
+**Files:** `ios/Runner/Base.lproj/LaunchScreen.storyboard`, `android/app/src/main/res/{drawable,drawable-v21}/launch_background.xml`, new `drawable/launch_mark.xml`, `values/colors.xml`, `values/styles.xml`, `values-night/styles.xml`, new `values-v31/styles.xml` and `values-night-v31/styles.xml`; `pubspec.yaml` assets; new `lib/modules/launch/widgets/launch_mark.dart`; `lib/app/app_gate.dart`; `lib/modules/launch/widgets/{install_screen,error_screen}.dart` only if needed; `test/app/launch_test.dart`.
+
+- Background `#F2F2F7` (`AppColors.canvas`) in light and dark mode; the app has one theme. Mark is 160 pt, centred on the full screen, ignoring safe areas.
+- The PNGs already exist: `LaunchImage*.png` and `assets/branding/{,2.0x,3.0x}/launch_mark.png`.
+- `LaunchMark`: the same mark at the same place and size. `AppGate` shows it wherever it shows a blank or waiting screen today, so nothing flashes between the native splash and the first screen.
+- Android 12+: `windowSplashScreenBackground` and `windowSplashScreenAnimatedIcon`, mark inside the safe circle. `NormalTheme` uses the canvas colour.
+
+**Tests:** the waiting states show `LaunchMark`, centred on the screen; it goes away when home, onboarding, install or an error shows.

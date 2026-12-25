@@ -40,13 +40,13 @@ class PosterTile extends StatelessWidget {
         status: status,
       ),
       onTap: onTap,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PosterHero(
-            tag: heroTag,
-            radius: AppRadius.poster,
-            child: Opacity(
+      child: PosterHero(
+        tag: heroTag,
+        radius: AppRadius.poster,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Opacity(
               opacity: title.notInterested ? 0.45 : 1,
               child: PosterImage(
                 path: title.posterPath,
@@ -55,13 +55,13 @@ class PosterTile extends StatelessWidget {
                 radius: 0,
               ),
             ),
-          ),
-          Positioned(
-            right: AppSpace.s4,
-            bottom: AppSpace.s4,
-            child: ExcludeSemantics(child: _Mark(title: title)),
-          ),
-        ],
+            Positioned(
+              right: AppSpace.s4,
+              bottom: AppSpace.s4,
+              child: ExcludeSemantics(child: _Mark(title: title)),
+            ),
+          ],
+        ),
       ),
     );
   }

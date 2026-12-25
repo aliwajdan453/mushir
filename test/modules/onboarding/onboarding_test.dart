@@ -173,9 +173,19 @@ void main() {
       ),
     );
     expect(find.text('New releases'), findsOneWidget);
-    expect(find.text('Highly rated'), findsOneWidget);
     expect(find.byKey(const ValueKey('pick-movie-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('pick-movie-50')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Highly rated'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Highly rated'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('pick-movie-50')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const ValueKey('pick-movie-50')));
     await tester.tap(find.byKey(const ValueKey('pick-movie-1')));
     for (final id in [2, 3]) {

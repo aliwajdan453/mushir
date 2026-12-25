@@ -36,10 +36,19 @@ class DetailPage extends ConsumerStatefulWidget {
 
 class _DetailPageState extends ConsumerState<DetailPage> {
   final _scroll = ScrollController();
+  final _posterVisible = ValueNotifier<bool>(true);
+  double _posterBottom = double.infinity;
+
+  // Hero flights are collected right after a pop, so this must be current.
+  void _syncPoster() {
+    _posterVisible.value =
+        !_scroll.hasClients || _scroll.offset < _posterBottom;
+  }
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_syncPoster);
     // A snackbar from the previous screen must not carry over.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
@@ -49,6 +58,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
   @override
   void dispose() {
     _scroll.dispose();
+    _posterVisible.dispose();
     super.dispose();
   }
 
@@ -65,6 +75,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
 
     final media = MediaQuery.of(context);
     final backdrop = media.size.width * 9 / 16;
+    _posterBottom = DetailHeader.posterBottom(media);
     return ListenableBuilder(
       listenable: _scroll,
       builder: (context, child) {
@@ -88,6 +99,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                       child: DetailHeader(
                         title: title,
                         heroTag: widget.heroTag,
+                        posterVisible: _posterVisible,
                       ),
                     ),
                     SliverPadding(

@@ -29,7 +29,8 @@ class PosterHero extends StatelessWidget {
     if (MediaQuery.disableAnimationsOf(context)) return clipped;
     return Hero(
       tag: tag,
-      transitionOnUserGestures: true,
+      // Straight path; a swipe-back drags the page and the poster does not fly.
+      createRectTween: (begin, end) => RectTween(begin: begin, end: end),
       placeholderBuilder: keepInPlace
           ? (_, size, child) => SizedBox.fromSize(size: size, child: child)
           : null,

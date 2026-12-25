@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../models/title_view.dart';
+import 'masonry_delegate.dart';
 import 'poster_grid.dart';
 import 'poster_tile.dart';
 
@@ -22,7 +23,7 @@ class TitleGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cell = posterCellWidth(MediaQuery.sizeOf(context).width);
+    final cell = posterDecodeWidth(MediaQuery.sizeOf(context).width);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.page,
@@ -33,7 +34,7 @@ class TitleGrid extends StatelessWidget {
       sliver: SliverMainAxisGroup(
         slivers: [
           SliverGrid.builder(
-            gridDelegate: posterGridDelegate,
+            gridDelegate: const PosterMasonryDelegate(),
             itemCount: titles.length,
             itemBuilder: (context, index) {
               final title = titles[index];

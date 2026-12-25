@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppMotion {
   static const quick = Duration(milliseconds: 160);
   static const medium = Duration(milliseconds: 280);
+  static const page = Duration(milliseconds: 350);
   static const press = Duration(milliseconds: 90);
   static const snackbar = Duration(seconds: 5);
   static const shimmer = Duration(milliseconds: 1200);

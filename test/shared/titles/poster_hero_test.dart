@@ -18,7 +18,7 @@ void main() {
   Future<List<double>> sample(WidgetTester tester) async {
     final radii = <double>[];
     for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 40));
+      await tester.pump(const Duration(milliseconds: 30));
       if (find.byKey(shuttle).evaluate().isNotEmpty) {
         radii.add(shuttleRadius(tester));
       }

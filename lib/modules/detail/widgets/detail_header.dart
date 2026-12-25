@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/foundations/app_colors.dart';
@@ -9,13 +10,28 @@ import '../../../shared/titles/widgets/poster_hero.dart';
 import '../../../shared/titles/widgets/poster_image.dart';
 
 class DetailHeader extends StatelessWidget {
-  const DetailHeader({super.key, required this.title, required this.heroTag});
+  const DetailHeader({
+    super.key,
+    required this.title,
+    required this.heroTag,
+    required this.posterVisible,
+  });
 
   final TitleView title;
   final Object heroTag;
 
+  /// False once the poster has scrolled out of view, so the page only fades.
+  final ValueListenable<bool> posterVisible;
+
   static const _posterWidth = 112.0;
   static const _overlap = 48.0;
+
+  /// Scroll offset at which the poster's bottom edge leaves the screen.
+  static double posterBottom(MediaQueryData media) =>
+      media.size.width * 9 / 16 +
+      media.padding.top +
+      _posterWidth * 3 / 2 -
+      _overlap;
 
   @override
   Widget build(BuildContext context) {
@@ -79,14 +95,19 @@ class DetailHeader extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: PosterHero(
-                          tag: heroTag,
-                          radius: AppRadius.poster,
-                          child: PosterImage(
-                            path: title.posterPath,
-                            title: title.title,
-                            cacheWidth: _posterWidth,
-                            radius: 0,
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: posterVisible,
+                          builder: (_, visible, child) =>
+                              HeroMode(enabled: visible, child: child!),
+                          child: PosterHero(
+                            tag: heroTag,
+                            radius: AppRadius.poster,
+                            child: PosterImage(
+                              path: title.posterPath,
+                              title: title.title,
+                              cacheWidth: _posterWidth,
+                              radius: 0,
+                            ),
                           ),
                         ),
                       ),

@@ -65,8 +65,16 @@ views stay platform-neutral.
 ## Navigation motion
 
 Keep the platform's page transition. Do not replace route animations with
-custom fades or slides. The one exception is `AppGate`'s fade between install,
-onboarding and home, which is a launch hand-off and not a navigation.
+custom fades or slides. There are two approved exceptions:
+
+- `AppGate`'s fade between install, onboarding and home, which is a launch
+  hand-off and not a navigation.
+- The title detail route, built by `PosterPage` (`components/poster_page.dart`).
+  It fades in (`AppMotion.page`) and out (`AppMotion.medium`) and does not
+  slide. The page below does not move: the route is not a Material or
+  Cupertino route mixin. On iOS the edge swipe drags the page with the finger
+  and does not fade. The poster hero flies on a straight path, except during a
+  swipe and once the detail poster has scrolled out of view.
 
 ## Images
 
