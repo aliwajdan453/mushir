@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/foundations/app_colors.dart';
+import 'launch_mark.dart';
 
-/// Empty canvas first, child after [delay], so a fast start never flashes.
+/// Launch mark first, child after [delay], so a fast start never flashes.
 class DelayedReveal extends StatefulWidget {
   const DelayedReveal({super.key, required this.child, required this.delay});
 
@@ -35,8 +35,6 @@ class _DelayedRevealState extends State<DelayedReveal> {
 
   @override
   Widget build(BuildContext context) {
-    return _shown
-        ? widget.child
-        : const ColoredBox(color: AppColors.canvas, child: SizedBox.expand());
+    return _shown ? widget.child : const LaunchMark();
   }
 }

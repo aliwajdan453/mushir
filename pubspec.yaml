@@ -40,6 +40,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/catalog/
+    - assets/branding/launch_mark.png
   fonts:
     - family: PlusJakartaSans
       fonts:

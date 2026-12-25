@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:movies_app/core/catalog/catalog_install_provider.dart';
 import 'package:movies_app/core/catalog/catalog_install_state.dart';
+import 'package:movies_app/modules/launch/widgets/launch_mark.dart';
 
 import '../support/fakes.dart';
 
@@ -68,5 +69,55 @@ void main() {
     expect(find.text('Setting up your library'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Discover'), findsOneWidget);
+  });
+
+  testWidgets('waiting states show a centred LaunchMark that goes away', (
+    tester,
+  ) async {
+    useSurface(tester);
+    final controller = StreamController<CatalogInstallState>();
+    addTearDown(controller.close);
+    await tester.pumpWidget(
+      testApp(
+        install: catalogInstallProvider.overrideWith(
+          (ref) => controller.stream,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(LaunchMark), findsOneWidget);
+    final screen = tester.getRect(find.byType(MaterialApp));
+    final mark = tester.getRect(
+      find.byKey(const ValueKey('launch-mark-image')),
+    );
+    expect(mark.size, const Size(160, 160));
+    expect(mark.center, screen.center);
+
+    controller.add(const CatalogInstallState(progress: 0.4, ready: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LaunchMark), findsNothing);
+    expect(find.text('Setting up your library'), findsWidgets);
+  });
+
+  testWidgets('LaunchMark is gone once home shows', (tester) async {
+    useSurface(tester);
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(LaunchMark), findsNothing);
+    expect(find.text('Discover'), findsOneWidget);
+  });
+
+  testWidgets('LaunchMark is excluded from semantics', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LaunchMark())),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(LaunchMark),
+        matching: find.byType(ExcludeSemantics),
+      ),
+      findsWidgets,
+    );
   });
 }

@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/catalog/catalog_install_provider.dart';
-import '../core/design_system/foundations/app_colors.dart';
 import '../core/design_system/foundations/app_motion.dart';
 import '../modules/launch/widgets/delayed_reveal.dart';
 import '../modules/launch/widgets/error_screen.dart';
 import '../modules/launch/widgets/install_screen.dart';
+import '../modules/launch/widgets/launch_mark.dart';
 import '../modules/onboarding/views/onboarding_page.dart';
 import '../shared/onboarding/view_models/onboarding.dart';
 import 'home_shell.dart';
@@ -52,10 +52,11 @@ class AppGate extends ConsumerWidget {
               message: 'Your library could not be opened.',
               onRetry: () => ref.invalidate(onboardingProvider),
             )
-          : const ColoredBox(
-              key: ValueKey('blank'),
-              color: AppColors.canvas,
-              child: SizedBox.expand(),
+          // Same key as the install wait, so the mark does not cross-fade.
+          : const DelayedReveal(
+              key: ValueKey('install-wait'),
+              delay: AppMotion.installReveal,
+              child: LaunchMark(),
             );
     } else if (onboarding.value!) {
       return const HomeShell(key: ValueKey('home'));
