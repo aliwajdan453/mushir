@@ -40,8 +40,8 @@ CREATE VIRTUAL TABLE titles_fts USING fts5(title, original_title, cast_names, di
 PRAGMA user_version=1;
 ''');
   final insert = db.prepare(
-    'INSERT INTO titles(id,type,title,original_title,overview,release_date,year,'
-    'original_language,genre_ids,cast_names,directors,poster_path,vote_average,'
+    'INSERT INTO titles(id,type,title,original_title,overview,release_date,year, '
+    'original_language,genre_ids,cast_names,directors,poster_path,vote_average, '
     'vote_count,popularity,score) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
   );
   final genre = db.prepare('INSERT INTO title_genres VALUES (?,?,?)');

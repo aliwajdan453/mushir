@@ -4,7 +4,7 @@ import 'package:movies_app/providers/app_providers.dart';
 import 'package:movies_app/providers/marks.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'browse.g.dart';
+part '../generated/providers/browse.g.dart';
 
 const _pageSize = 60;
 

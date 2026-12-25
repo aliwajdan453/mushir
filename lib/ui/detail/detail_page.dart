@@ -105,7 +105,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                   ],
                 )
               else if (detail.hasError || detail.hasValue)
-                SafeArea(
+                const SafeArea(
                   child: EmptyState(
                     icon: Icons.movie_outlined,
                     title: 'Title not found',

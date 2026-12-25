@@ -136,8 +136,6 @@ abstract final class AppText {
 ThemeData buildAppTheme() {
   const scheme = ColorScheme.light(
     primary: AppColors.ink,
-    onPrimary: AppColors.onDark,
-    surface: AppColors.surface,
     onSurface: AppColors.ink,
     error: AppColors.danger,
   );

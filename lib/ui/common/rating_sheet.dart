@@ -50,7 +50,7 @@ class _RatingSheet extends StatelessWidget {
               style: AppText.heading,
             ),
             const SizedBox(height: AppSpace.s4),
-            Text('Rate this title', style: AppText.subhead),
+            const Text('Rate this title', style: AppText.subhead),
             const SizedBox(height: AppSpace.s12),
             StarRating(
               rating: current,

@@ -112,10 +112,10 @@ void main() {
       '${cands.take(5).map((t) => t.title).toList()}',
     );
     await plan('candidates', candidatesSql, [
-      Variable('movie'),
-      Variable('[]'),
-      Variable('movie'),
-      Variable(30),
+      const Variable('movie'),
+      const Variable('[]'),
+      const Variable('movie'),
+      const Variable(30),
     ]);
     expect(ms, lessThan(50));
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/physics.dart';
@@ -135,7 +136,7 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     final title = _top;
     if (title == null) return;
     _committing = true;
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     final width = MediaQuery.sizeOf(context).width;
     final reduce = MediaQuery.disableAnimationsOf(context);
     if (!reduce) {
@@ -178,7 +179,7 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
       final top = _top;
       if (mounted && top != null && _keyOf(top) == _keyOf(title)) {
         _committing = false;
-        _settle(Offset.zero);
+        unawaited(_settle(Offset.zero));
       }
     }
   }

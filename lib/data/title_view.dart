@@ -1,6 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'title_view.freezed.dart';
+part '../generated/data/title_view.freezed.dart';
 
 @freezed
 abstract class TitleView with _$TitleView {

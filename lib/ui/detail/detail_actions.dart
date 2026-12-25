@@ -69,7 +69,7 @@ class DetailActions extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpace.s20),
-        Text('Your rating', style: AppText.headline),
+        const Text('Your rating', style: AppText.headline),
         const SizedBox(height: AppSpace.s4),
         // The glyph is inset inside its 48 pt target; pull it to the margin.
         Transform.translate(

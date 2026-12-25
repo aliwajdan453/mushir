@@ -1,6 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
-import 'package:flutter/services.dart';
 import 'package:movies_app/data/app_database.dart';
 import 'package:movies_app/data/catalog_installer.dart';
 import 'package:movies_app/data/title_repository.dart';
@@ -9,7 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'app_providers.g.dart';
+part '../generated/providers/app_providers.g.dart';
 
 @Riverpod(keepAlive: true)
 Future<CatalogInstaller> catalogInstaller(Ref ref) async => CatalogInstaller(

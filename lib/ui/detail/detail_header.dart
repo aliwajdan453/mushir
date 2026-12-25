@@ -20,7 +20,7 @@ class DetailHeader extends StatelessWidget {
     final media = MediaQuery.of(context);
     final backdropHeight = media.size.width * 9 / 16 + media.padding.top;
     final hasBackdrop = title.backdropPath != null;
-    final posterHeight = _posterWidth * 3 / 2;
+    const posterHeight = _posterWidth * 3 / 2;
     final vote = title.voteAverage;
     final hasVote = vote != null && vote > 0 && title.voteCount > 0;
     final original = title.originalTitle;

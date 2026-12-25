@@ -1,7 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:movies_app/data/title_view.dart';
 
-part 'browse_query.freezed.dart';
+part '../generated/data/browse_query.freezed.dart';
 
 enum BrowseSort { popular, topRated, newest }
 

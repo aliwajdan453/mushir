@@ -5,7 +5,7 @@ import 'package:movies_app/providers/app_providers.dart';
 import 'package:movies_app/providers/marks.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'title_detail.g.dart';
+part '../generated/providers/title_detail.g.dart';
 
 @riverpod
 Future<TitleView?> titleById(Ref ref, int id, String type) async {

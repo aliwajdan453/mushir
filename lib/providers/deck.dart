@@ -3,7 +3,7 @@ import 'package:movies_app/providers/app_providers.dart';
 import 'package:movies_app/providers/marks.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'deck.g.dart';
+part '../generated/providers/deck.g.dart';
 
 const _target = 30;
 const _refillBelow = 15;

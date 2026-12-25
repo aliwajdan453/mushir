@@ -3,7 +3,7 @@ import 'package:movies_app/data/title_view.dart';
 import 'package:movies_app/providers/app_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'marks.g.dart';
+part '../generated/providers/marks.g.dart';
 
 /// The state is the latest batch of changed marks (a fresh list each time), so
 /// open lists can patch themselves in place instead of reloading.

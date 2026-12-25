@@ -29,7 +29,6 @@ class PickTile extends StatelessWidget {
         status: selected ? 'selected' : null,
       ),
       selected: selected,
-      pressedScale: 0.97,
       onTap: () {
         HapticFeedback.lightImpact();
         onToggle();

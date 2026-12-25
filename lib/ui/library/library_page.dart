@@ -7,8 +7,8 @@ import 'package:movies_app/ui/common/poster_grid.dart';
 import 'package:movies_app/ui/common/segmented_tabs.dart';
 import 'package:movies_app/ui/detail/detail_page.dart';
 import 'package:movies_app/ui/library/library_controls.dart';
-import 'package:movies_app/ui/library/library_grid.dart';
 import 'package:movies_app/ui/library/library_empty.dart';
+import 'package:movies_app/ui/library/library_grid.dart';
 import 'package:movies_app/ui/library/library_header.dart';
 import 'package:movies_app/ui/theme.dart';
 
