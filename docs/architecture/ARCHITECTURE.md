@@ -12,13 +12,14 @@ lib/
     catalog/      first-launch install of the bundled catalog
     database/     drift database and its provider
     design_system/  foundations/ (tokens) and components/
+    images/       poster file cache
     router/       go_router, AppNavigator, route paths, overlay helpers
     utils/        small helpers (Debouncer)
   shared/         used by two or more features
     onboarding/   the "onboarding done" state
     titles/       title models, repository, Marks, Browse, shared widgets
   modules/        one folder per feature
-    detail/  discover/  launch/  library/  onboarding/
+    detail/  discover/  launch/  library/  my_list/  onboarding/
   generated/      build output, git-ignored, never committed
 ```
 

@@ -70,6 +70,8 @@ onboarding and home, which is a launch hand-off and not a navigation.
 
 ## Images
 
-Posters load through `cached_network_image` from `image.tmdb.org`. Sizes come
+Posters load through `cached_network_image` from `image.tmdb.org`, with
+`Shimmer` as the placeholder. Pass `posterCache` (`lib/core/images/`) to every
+image; it deletes files not used for 7 days. Sizes come
 from `PosterSize` in `lib/shared/titles/models/title_format.dart`. Shared
 poster widgets are in `lib/shared/titles/widgets/`.
