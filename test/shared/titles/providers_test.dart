@@ -249,6 +249,186 @@ void main() {
     });
   });
 
+  group('lists', () {
+    Future<UserMark> row(int id, [String type = 'movie']) =>
+        (db.select(db.userMarks)
+              ..where((x) => x.titleId.equals(id))
+              ..where((x) => x.type.equals(type)))
+            .getSingle();
+
+    test('watched clears the watchlist; rating does too', () async {
+      await marks().setWatchlisted(1, 'movie', true);
+      expect((await row(1)).watchlisted, isTrue);
+      await marks().setWatched(1, 'movie', true);
+      expect((await row(1)).watchlisted, isFalse);
+
+      await marks().setWatchlisted(2, 'movie', true);
+      await marks().setRating(2, 'movie', 4);
+      expect((await row(2)).watchlisted, isFalse);
+
+      await marks().setWatchlisted(3, 'movie', true);
+      await marks().rateAndReview(3, 'movie', rating: 2, review: 'meh');
+      final r = await row(3);
+      expect((r.watchlisted, r.watched, r.rating), (false, true, 2));
+    });
+
+    test('onboarding picks clear the watchlist', () async {
+      await marks().setWatchlisted(4, 'movie', true);
+      final repo = await c.read(titleRepositoryProvider.future);
+      await repo.markAllWatched([(id: 4, type: 'movie')], flag: 'f');
+      expect((await row(4)).watchlisted, isFalse);
+    });
+
+    test('passing clears favorite and watchlist, keeps the review', () async {
+      await marks().setFavorite(1, 'movie', true);
+      await marks().rateAndReview(1, 'movie', rating: 5, review: 'loved');
+      await marks().setNotInterested(1, 'movie', true);
+      final r = await row(1);
+      expect(
+        (r.favorite, r.watchlisted, r.notInterested),
+        (false, false, true),
+      );
+      expect((r.watched, r.rating, r.review), (false, null, 'loved'));
+
+      await marks().setNotInterested(2, 'movie', true);
+      await marks().setWatchlisted(2, 'movie', true);
+      expect((await row(2)).notInterested, isFalse);
+    });
+
+    test(
+      'favorite clears not interested; watched titles are not listed',
+      () async {
+        await marks().setNotInterested(1, 'movie', true);
+        await marks().setFavorite(1, 'movie', true);
+        final r = await row(1);
+        expect((r.favorite, r.notInterested), (true, false));
+
+        await marks().setWatched(2, 'movie', true);
+        await marks().setWatchlisted(2, 'movie', true);
+        expect((await row(2)).watchlisted, isFalse);
+
+        await marks().setWatchlisted(3, 'movie', true);
+        await marks().setWatchlisted(3, 'movie', false);
+        expect((await row(3)).watchlisted, isFalse);
+      },
+    );
+
+    test(
+      'rateAndReview: null rating keeps watched; blank review is null',
+      () async {
+        await marks().rateAndReview(
+          1,
+          'movie',
+          rating: null,
+          review: '  why  ',
+        );
+        var r = await row(1);
+        expect((r.watched, r.rating, r.review), (false, null, 'why'));
+
+        await marks().setWatched(2, 'movie', true);
+        await marks().rateAndReview(2, 'movie', rating: 3, review: '   ');
+        r = await row(2);
+        expect((r.watched, r.rating, r.review), (true, 3, null));
+        await marks().rateAndReview(2, 'movie', rating: null, review: 'x');
+        r = await row(2);
+        expect((r.watched, r.rating, r.review), (true, null, 'x'));
+
+        await marks().rateAndReview(2, 'movie', rating: 9, review: 'ignored');
+        expect((await row(2)).review, 'x');
+      },
+    );
+
+    test('review with quotes and emoji round-trips', () async {
+      const text = 'It\'s "bad" \u{1F3AC}\u{1F44E}; DROP TABLE x;--';
+      await marks().rateAndReview(1, 'movie', rating: 1, review: text);
+      expect((await row(1)).review, text);
+      final t = (await c.read(titleByIdProvider(1, 'movie').future))!;
+      expect(t.review, text);
+      expect(t.favorite, isFalse);
+    });
+
+    test('undo restores favorite, watchlist and review', () async {
+      await marks().setFavorite(1, 'movie', true);
+      await marks().setWatchlisted(1, 'movie', true);
+      await marks().rateAndReview(1, 'movie', rating: null, review: 'later');
+      final before = await marks().current(1, 'movie');
+      expect(
+        (before.favorite, before.watchlisted, before.review),
+        (true, true, 'later'),
+      );
+      await marks().setNotInterested(1, 'movie', true);
+      await marks().restore(before);
+      expect(await marks().current(1, 'movie'), before);
+    });
+
+    test('lists filter, order and patch live', () async {
+      const watchlist = BrowseQuery(
+        type: 'movie',
+        filter: LibraryFilter.watchlist,
+        sort: BrowseSort.recentlyMarked,
+      );
+      const favorites = BrowseQuery(
+        type: 'movie',
+        filter: LibraryFilter.favorites,
+        sort: BrowseSort.recentlyMarked,
+      );
+      await marks().setWatchlisted(5, 'movie', true);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await marks().setWatchlisted(6, 'movie', true);
+      await marks().setFavorite(7, 'movie', true);
+      expect(ids(await page(watchlist)), [6, 5]);
+      expect(ids(await page(favorites)), [7]);
+
+      await marks().setWatched(5, 'movie', true);
+      expect(ids(c.read(browseProvider(watchlist)).value!), [6]);
+      await marks().setFavorite(8, 'movie', true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(ids(await page(favorites)).toSet(), {7, 8});
+      expect(
+        c.read(browseProvider(favorites)).value!.titles.first.favorite,
+        isTrue,
+      );
+
+      // recentlyMarked with filter all falls back to popular.
+      final all = await page(
+        const BrowseQuery(type: 'movie', sort: BrowseSort.recentlyMarked),
+      );
+      expect(ids(all).take(3), [1, 2, 3]);
+    });
+
+    test('deck drops a watchlisted card and restores it', () async {
+      c.listen(deckProvider('movie'), (_, _) {});
+      await c.read(deckProvider('movie').future);
+      List<int> d() => [
+        for (final t in c.read(deckProvider('movie')).value!) t.id,
+      ];
+      expect(d(), contains(1));
+      final before = await marks().current(1, 'movie');
+      await marks().setWatchlisted(1, 'movie', true);
+      expect(d(), isNot(contains(1)));
+      await marks().restore(before);
+      expect(d().first, 1);
+    });
+
+    test('recentReleases honours now, year and poster', () async {
+      final repo = await c.read(titleRepositoryProvider.future);
+      final now = DateTime(2012, 6);
+      final titles = await repo.recentReleases('movie', now: now);
+      expect(titles, isNotEmpty);
+      expect(titles.every((t) => t.year! >= 2011), isTrue);
+      expect(
+        titles.every((t) => t.releaseDate!.compareTo('2012-06-01') <= 0),
+        isTrue,
+      );
+      expect(titles.every((t) => t.posterPath != null), isTrue);
+      expect(titles.map((t) => t.id), isNot(contains(12)));
+      expect(titles.map((t) => t.id), isNot(contains(13))); // year 2013
+      final limited = await repo.recentReleases('movie', limit: 2, now: now);
+      expect(limited.length, 2);
+      expect(await c.read(recentReleasesProvider('movie').future), isNotNull);
+    });
+  });
+
   group('deck', () {
     Future<List<int>> deck([String type = 'movie']) async {
       c.listen(deckProvider(type), (_, _) {}); // screens keep it alive

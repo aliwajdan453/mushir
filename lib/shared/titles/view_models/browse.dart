@@ -75,6 +75,9 @@ class Browse extends _$Browse {
             watched: mark.watched,
             rating: mark.rating,
             notInterested: mark.notInterested,
+            favorite: mark.favorite,
+            watchlisted: mark.watchlisted,
+            review: mark.review,
           );
       }
     }
@@ -90,5 +93,7 @@ class Browse extends _$Browse {
     LibraryFilter.watched => mark.watched,
     LibraryFilter.rated => mark.rating != null,
     LibraryFilter.notInterested => mark.notInterested,
+    LibraryFilter.watchlist => mark.watchlisted,
+    LibraryFilter.favorites => mark.favorite,
   };
 }

@@ -26,6 +26,9 @@ TitleView fakeTitle(
   String? name,
   bool watched = false,
   bool notInterested = false,
+  bool favorite = false,
+  bool watchlisted = false,
+  String? review,
   int? rating,
   String overview = 'A short overview.',
 }) => TitleView(
@@ -41,6 +44,9 @@ TitleView fakeTitle(
   voteCount: 1200,
   watched: watched,
   notInterested: notInterested,
+  favorite: favorite,
+  watchlisted: watchlisted,
+  review: review,
   rating: rating,
 );
 
@@ -79,6 +85,22 @@ class FakeMarks extends Marks {
   @override
   Future<void> setNotInterested(int id, String type, bool value) async =>
       log.add('pass:$type:$id:$value');
+
+  @override
+  Future<void> setFavorite(int id, String type, bool value) async =>
+      log.add('favorite:$type:$id:$value');
+
+  @override
+  Future<void> setWatchlisted(int id, String type, bool value) async =>
+      log.add('watchlist:$type:$id:$value');
+
+  @override
+  Future<void> rateAndReview(
+    int id,
+    String type, {
+    required int? rating,
+    required String? review,
+  }) async => log.add('review:$type:$id:$rating:$review');
 
   @override
   Future<void> restore(TitleMark previous) async => restored.add(previous);
@@ -155,6 +177,7 @@ Widget testApp({
   List<TitleView>? deck,
   FutureOr<BrowsePage> Function(BrowseQuery)? browse,
   Map<String, List<TitleView>>? picks,
+  Map<String, List<TitleView>>? recent,
   FakeMarks? marks,
 }) {
   final overrides = <Override>[
@@ -173,6 +196,9 @@ Widget testApp({
     ),
     onboardingPicksProvider.overrideWith(
       (ref, type) => (picks ?? const {})[type] ?? <TitleView>[],
+    ),
+    recentReleasesProvider.overrideWith(
+      (ref, type) => (recent ?? const {})[type] ?? <TitleView>[],
     ),
     titleById ??
         titleByIdProvider.overrideWith(

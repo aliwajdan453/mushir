@@ -14,7 +14,8 @@ const _cardColumns =
     't.original_language, t.genre_ids, t.poster_path, t.backdrop_path, '
     't.trailer_key, t.vote_average, t.vote_count, '
     'm.watched AS m_watched, m.rating AS m_rating, '
-    'm.not_interested AS m_not_interested';
+    'm.not_interested AS m_not_interested, m.favorite AS m_favorite, '
+    'm.watchlisted AS m_watchlisted, m.review AS m_review';
 
 const _fullColumns =
     '$_cardColumns, t.countries, t.keywords, t.cast_names, t.directors';
@@ -23,7 +24,8 @@ const _marksJoin =
     'LEFT JOIN user_marks m ON m.title_id = t.id AND m.type = t.type';
 
 const _unmarked =
-    'COALESCE(m.watched, 0) = 0 AND COALESCE(m.not_interested, 0) = 0';
+    'COALESCE(m.watched, 0) = 0 AND COALESCE(m.not_interested, 0) = 0 '
+    'AND COALESCE(m.watchlisted, 0) = 0 AND COALESCE(m.favorite, 0) = 0';
 
 @visibleForTesting
 const candidatesSql =
@@ -99,6 +101,8 @@ class TitleRepository {
         LibraryFilter.watched => 'm.watched = 1',
         LibraryFilter.rated => 'm.rating IS NOT NULL',
         LibraryFilter.notInterested => 'm.not_interested = 1',
+        LibraryFilter.watchlist => 'm.watchlisted = 1',
+        LibraryFilter.favorites => 'm.favorite = 1',
         LibraryFilter.all => '1',
       });
     }
@@ -143,6 +147,10 @@ class TitleRepository {
     } else {
       order = switch (query.sort) {
         BrowseSort.popular => 't.popularity DESC, t.rowid',
+        BrowseSort.recentlyMarked =>
+          query.filter == LibraryFilter.all
+              ? 't.popularity DESC, t.rowid'
+              : 'm.updated_at DESC, t.rowid',
         BrowseSort.topRated => 't.score DESC, t.rowid',
         BrowseSort.newest => 't.year DESC, t.release_date DESC, t.rowid',
       };
@@ -250,6 +258,31 @@ class TitleRepository {
     return rows.map(_toView).toList();
   }
 
+  /// Recent releases with a poster, most popular first.
+  Future<List<TitleView>> recentReleases(
+    String type, {
+    int limit = 18,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final today = at.toIso8601String().substring(0, 10);
+    final rows = await _db
+        .customSelect(
+          'SELECT $_cardColumns FROM catalog.titles t $_marksJoin '
+          'WHERE t.type = ? AND t.poster_path IS NOT NULL '
+          'AND t.release_date <= ? AND t.year >= ? '
+          'ORDER BY t.popularity DESC, t.rowid LIMIT ?',
+          variables: [
+            Variable(type),
+            Variable(today),
+            Variable(at.year - 1),
+            Variable(limit),
+          ],
+        )
+        .get();
+    return rows.map(_toView).toList();
+  }
+
   /// Unseen titles linked from liked ones (watched, unrated or 4+), best first.
   Future<List<TitleView>> candidatesFor({
     required String type,
@@ -302,6 +335,9 @@ class TitleRepository {
       watched: row?.watched ?? false,
       rating: row?.rating,
       notInterested: row?.notInterested ?? false,
+      favorite: row?.favorite ?? false,
+      watchlisted: row?.watchlisted ?? false,
+      review: row?.review,
     );
   }
 
@@ -310,6 +346,7 @@ class TitleRepository {
     type,
     watched: Value(value),
     notInterested: value ? const Value(false) : const Value.absent(),
+    watchlisted: value ? const Value(false) : const Value.absent(),
   );
 
   Future<void> setRating(int id, String type, int? rating) {
@@ -321,6 +358,51 @@ class TitleRepository {
       rating: Value(rating),
       watched: const Value(true),
       notInterested: const Value(false),
+      watchlisted: const Value(false),
+    );
+  }
+
+  Future<void> setFavorite(int id, String type, bool value) => _write(
+    id,
+    type,
+    favorite: Value(value),
+    notInterested: value ? const Value(false) : const Value.absent(),
+  );
+
+  Future<void> setWatchlisted(int id, String type, bool value) async {
+    if (value) {
+      final mark = await currentMark(id, type);
+      if (mark.watched) return;
+    }
+    await _write(
+      id,
+      type,
+      watchlisted: Value(value),
+      notInterested: value ? const Value(false) : const Value.absent(),
+    );
+  }
+
+  /// Rating and review in one write; blank review is stored as null.
+  Future<void> rateAndReview(
+    int id,
+    String type, {
+    required int? rating,
+    required String? review,
+  }) {
+    if (rating != null && (rating < 1 || rating > 5)) return Future.value();
+    final text = review?.trim();
+    final stored = Value<String?>(text == null || text.isEmpty ? null : text);
+    if (rating == null) {
+      return _write(id, type, rating: const Value(null), review: stored);
+    }
+    return _write(
+      id,
+      type,
+      rating: Value(rating),
+      review: stored,
+      watched: const Value(true),
+      notInterested: const Value(false),
+      watchlisted: const Value(false),
     );
   }
 
@@ -330,6 +412,8 @@ class TitleRepository {
     notInterested: Value(value),
     watched: value ? const Value(false) : const Value.absent(),
     rating: value ? const Value(null) : const Value.absent(),
+    favorite: value ? const Value(false) : const Value.absent(),
+    watchlisted: value ? const Value(false) : const Value.absent(),
   );
 
   Future<void> restore(TitleMark mark) => _write(
@@ -338,6 +422,9 @@ class TitleRepository {
     watched: Value(mark.watched),
     rating: Value(mark.rating),
     notInterested: Value(mark.notInterested),
+    favorite: Value(mark.favorite),
+    watchlisted: Value(mark.watchlisted),
+    review: Value(mark.review),
   );
 
   /// Marks every pick watched, keeping ratings, and stores [flag] atomically.
@@ -352,6 +439,7 @@ class TitleRepository {
           pick.type,
           watched: const Value(true),
           notInterested: const Value(false),
+          watchlisted: const Value(false),
         );
       }
       await writeState(flag, '1');
@@ -384,6 +472,9 @@ class TitleRepository {
     Value<bool> watched = const Value.absent(),
     Value<int?> rating = const Value.absent(),
     Value<bool> notInterested = const Value.absent(),
+    Value<bool> favorite = const Value.absent(),
+    Value<bool> watchlisted = const Value.absent(),
+    Value<String?> review = const Value.absent(),
   }) async {
     final now = DateTime.now();
     final becomesWatched = watched.present && watched.value;
@@ -404,6 +495,9 @@ class TitleRepository {
             watched: watched,
             rating: rating,
             notInterested: notInterested,
+            favorite: favorite,
+            watchlisted: watchlisted,
+            review: review,
             watchedAt: watchedAt,
             updatedAt: Value(now),
           ),
@@ -441,6 +535,9 @@ class TitleRepository {
       watched: row.read<bool?>('m_watched') ?? false,
       rating: row.read<int?>('m_rating'),
       notInterested: row.read<bool?>('m_not_interested') ?? false,
+      favorite: row.read<bool?>('m_favorite') ?? false,
+      watchlisted: row.read<bool?>('m_watchlisted') ?? false,
+      review: row.read<String?>('m_review'),
     );
   }
 }

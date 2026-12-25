@@ -10,3 +10,9 @@ Future<List<TitleView>> onboardingPicks(Ref ref, String type) async {
   final repo = await ref.watch(titleRepositoryProvider.future);
   return repo.onboardingPicks(type);
 }
+
+@riverpod
+Future<List<TitleView>> recentReleases(Ref ref, String type) async {
+  final repo = await ref.watch(titleRepositoryProvider.future);
+  return repo.recentReleases(type);
+}
