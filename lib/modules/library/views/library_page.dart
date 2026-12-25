@@ -1,23 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/app_dialog.dart';
+import '../../../core/design_system/components/app_menu_button.dart';
+import '../../../core/design_system/components/app_sliver_page.dart';
 import '../../../core/design_system/components/empty_state.dart';
-import '../../../core/design_system/components/segmented_tabs.dart';
+import '../../../core/design_system/components/search_field.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
-import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/router/app_navigator.dart';
-import '../../../core/router/overlay_navigation.dart';
 import '../../../core/utils/debouncer.dart';
 import '../../../shared/onboarding/view_models/onboarding.dart';
 import '../../../shared/titles/models/browse_query.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/navigation/open_title.dart';
 import '../../../shared/titles/view_models/browse.dart';
+import '../../../shared/titles/widgets/above_tab_bar.dart';
 import '../../../shared/titles/widgets/poster_grid.dart';
 import '../../../shared/titles/widgets/title_grid.dart';
 import '../widgets/library_controls.dart';
 import '../widgets/library_empty.dart';
-import '../widgets/library_header.dart';
+import '../widgets/library_filter_sheet.dart';
+
+enum _LibraryMenu { redoOnboarding }
 
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
@@ -27,15 +32,17 @@ class LibraryPage extends ConsumerStatefulWidget {
 }
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
-  final _scroll = ScrollController();
   final _search = TextEditingController();
   final _debounce = Debouncer(AppMotion.searchDebounce);
+  // Owned by the shell, so the tab bar and status bar can scroll it.
+  ScrollController? _scroll;
   String _type = 'movie';
   String _text = '';
   LibraryFilter _filter = LibraryFilter.all;
   BrowseSort _sort = BrowseSort.popular;
   int? _genreId;
   bool _loadingMore = false;
+  bool _checkQueued = false;
 
   // Previous results stay on screen while a new query loads.
   BrowsePage? _lastPage;
@@ -48,37 +55,75 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     query: _text,
   );
 
+  bool get _filterActive => _genreId != null || _sort != BrowseSort.popular;
+
   @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_maybeLoadMore);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = PrimaryScrollController.of(context);
+    if (next == _scroll) return;
+    _scroll?.removeListener(_maybeLoadMore);
+    _scroll = next..addListener(_maybeLoadMore);
   }
 
   @override
   void dispose() {
     _debounce.cancel();
-    _scroll.dispose();
+    _scroll?.removeListener(_maybeLoadMore);
     _search.dispose();
     super.dispose();
   }
 
-  void _selectType(String value) {
-    setState(() {
-      _type = value;
-      _genreId = null;
+  void _changeQuery(VoidCallback change) {
+    setState(change);
+    _showTop();
+    _scheduleLoadCheck();
+  }
+
+  // The filters are pinned, so new results may arrive while scrolled down.
+  void _showTop() {
+    final scroll = _scroll;
+    if (scroll != null && scroll.hasClients && scroll.offset > 0) {
+      scroll.jumpTo(0);
+    }
+  }
+
+  // A page shorter than the viewport never scrolls, so check after layout.
+  void _scheduleLoadCheck() {
+    if (_checkQueued) return;
+    _checkQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkQueued = false;
+      if (mounted) _maybeLoadMore();
     });
   }
 
+  void _onPage(AsyncValue<BrowsePage>? previous, AsyncValue<BrowsePage> next) {
+    if (next.hasValue) _scheduleLoadCheck();
+  }
+
+  void _selectType(String value) => _changeQuery(() {
+    _type = value;
+    _genreId = null;
+  });
+
+  void _setFilter(LibraryFilter value) => _changeQuery(() => _filter = value);
+
+  void _setGenre(int? id) => _changeQuery(() => _genreId = id);
+
+  void _setSort(BrowseSort value) => _changeQuery(() => _sort = value);
+
   void _onQuery(String text) {
     _debounce.run(() {
-      if (mounted) setState(() => _text = text.trim());
+      if (mounted) _changeQuery(() => _text = text.trim());
     });
   }
 
   void _maybeLoadMore() {
-    if (_loadingMore || !_scroll.hasClients) return;
+    final scroll = _scroll;
+    if (_loadingMore || scroll == null || !scroll.hasClients) return;
     if (_lastPage?.hasMore != true) return;
-    if (_scroll.position.extentAfter > 900) return;
+    if (scroll.position.extentAfter > 900) return;
     _loadingMore = true;
     ref
         .read(browseProvider(_query).notifier)
@@ -99,119 +144,116 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         );
   }
 
-  Future<void> _onMenu(LibraryMenuAction action) async {
-    final redo = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Redo onboarding?'),
-        content: const Text('You will pick titles you like again.'),
-        actions: [
-          TextButton(
-            onPressed: () => context.dismissOverlay(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            key: const ValueKey('redo-confirm'),
-            onPressed: () => context.dismissOverlay(true),
-            child: const Text('Redo'),
-          ),
-        ],
-      ),
+  Future<void> _onMenu(_LibraryMenu action) async {
+    final redo = await showAppConfirm(
+      context,
+      title: 'Redo onboarding?',
+      message: 'You will pick titles you like again.',
+      confirmLabel: 'Redo',
+      confirmKey: const ValueKey('redo-confirm'),
     );
-    if (redo == true) await ref.read(onboardingProvider.notifier).reset();
+    if (redo) await ref.read(onboardingProvider.notifier).reset();
+  }
+
+  void _openFilter() {
+    showLibraryFilterSheet(
+      context,
+      type: _type,
+      genreId: _genreId,
+      sort: _sort,
+      onGenre: _setGenre,
+      onSort: _setSort,
+    );
   }
 
   void _clearFilters() {
     _search.clear();
-    setState(() {
+    _changeQuery(() {
       _text = '';
       _genreId = null;
     });
   }
 
+  void _retry() => ref.invalidate(browseProvider(_query));
+
   @override
   Widget build(BuildContext context) {
     final page = ref.watch(browseProvider(_query));
+    ref.listen(browseProvider(_query), _onPage);
     final fresh = page.value;
     if (fresh != null) _lastPage = fresh;
     final shown = fresh ?? _lastPage;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());
 
-    return SafeArea(
-      bottom: false,
-      child: CustomScrollView(
-        controller: _scroll,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.page,
-              AppSpace.s8,
-              AppSpace.s8,
-              AppSpace.s12,
+    return AppSliverPage(
+      controller: _scroll,
+      title: 'Library',
+      actions: [
+        LibraryFilterButton(
+          key: const ValueKey('library-filter'),
+          active: _filterActive,
+          onTap: _openFilter,
+        ),
+        AppMenuButton<_LibraryMenu>(
+          key: const ValueKey('library-menu'),
+          icon: AppIcons.more,
+          tooltip: 'More',
+          items: const [
+            AppMenuItem(
+              value: _LibraryMenu.redoOnboarding,
+              label: 'Redo onboarding',
             ),
-            sliver: SliverToBoxAdapter(child: LibraryHeader(onMenu: _onMenu)),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
-            sliver: SliverToBoxAdapter(
-              child: SegmentedTabs<String>(
-                keyPrefix: 'library-type',
-                options: const [
-                  SegmentOption('movie', 'Movies'),
-                  SegmentOption('tv', 'Shows'),
-                ],
-                selected: _type,
-                onChanged: _selectType,
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
-          SliverToBoxAdapter(
-            child: LibraryControls(
-              type: _type,
-              search: _search,
-              onQuery: _onQuery,
-              filter: _filter,
-              onFilter: (value) => setState(() => _filter = value),
-              genreId: _genreId,
-              onGenre: (id) => setState(() => _genreId = id),
-              sort: _sort,
-              onSort: (value) => setState(() => _sort = value),
-            ),
-          ),
-          if (shown == null && page.hasError)
-            SliverFillRemaining(
-              hasScrollBody: false,
+          ],
+          onSelected: _onMenu,
+        ),
+      ],
+      search: SearchField(
+        key: const ValueKey('library-search'),
+        controller: _search,
+        onChanged: _onQuery,
+        hint: _type == 'tv' ? 'Search shows' : 'Search movies',
+      ),
+      pinned: LibraryControls(
+        type: _type,
+        onType: _selectType,
+        filter: _filter,
+        onFilter: _setFilter,
+      ),
+      slivers: [
+        if (shown == null && page.hasError)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: AboveTabBar(
               child: EmptyState(
-                icon: Icons.error_outline_rounded,
+                icon: AppIcons.error,
                 title: 'Could not load titles',
                 message: 'Something went wrong on this phone.',
                 actionLabel: 'Retry',
-                onAction: () => ref.invalidate(browseProvider(_query)),
+                onAction: _retry,
               ),
-            )
-          else if (shown == null)
-            const PosterGridSkeleton()
-          else if (shown.titles.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
+            ),
+          )
+        else if (shown == null)
+          const PosterGridSkeleton()
+        else if (shown.titles.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: AboveTabBar(
               child: LibraryEmpty(
                 filter: _filter,
                 query: _text,
                 hasGenre: _genreId != null,
                 onClear: _clearFilters,
               ),
-            )
-          else
-            TitleGrid(
-              heroPrefix: 'library',
-              titles: shown.titles,
-              hasMore: shown.hasMore,
-              onOpen: _open,
             ),
-        ],
-      ),
+          )
+        else
+          TitleGrid(
+            heroPrefix: 'library',
+            titles: shown.titles,
+            hasMore: shown.hasMore,
+            onOpen: _open,
+          ),
+      ],
     );
   }
 }

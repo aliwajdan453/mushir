@@ -8,13 +8,30 @@ import 'package:movies_app/core/database/app_database_provider.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
 import 'package:movies_app/modules/my_list/views/my_list_page.dart';
 import 'package:movies_app/shared/titles/models/browse_query.dart';
+import 'package:movies_app/shared/titles/models/title_view.dart';
 import 'package:movies_app/shared/titles/view_models/marks.dart';
 
 import '../../support/fakes.dart';
 import '../../support/test_catalog.dart';
 
+const _variant = TargetPlatformVariant({
+  TargetPlatform.iOS,
+  TargetPlatform.android,
+});
+
 void main() {
   setUpAll(loadFonts);
+
+  final tab = find.descendant(
+    of: find.byKey(const ValueKey('home-nav')),
+    matching: find.text('My List'),
+  );
+  final scrollable = find.descendant(
+    of: find.byType(CustomScrollView),
+    matching: find.byType(Scrollable),
+  );
+
+  List<TitleView> many() => [for (var i = 1; i <= 30; i++) fakeTitle(i)];
 
   Future<void> openMyList(WidgetTester tester) async {
     await tester.tap(find.text('My List'));
@@ -43,7 +60,7 @@ void main() {
         sort: BrowseSort.recentlyMarked,
       ),
     );
-  });
+  }, variant: _variant);
 
   testWidgets('each segment and pill sends the right query', (tester) async {
     useSurface(tester);
@@ -78,7 +95,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('my-list-movie')));
     await tester.pumpAndSettle();
     expect(queries.last.type, 'movie');
-  });
+  }, variant: _variant);
 
   testWidgets('both empty states show their copy', (tester) async {
     useSurface(tester);
@@ -98,7 +115,7 @@ void main() {
       find.text('Open a title and mark it as a favorite.'),
       findsOneWidget,
     );
-  });
+  }, variant: _variant);
 
   testWidgets('switching segment never shows the old titles', (tester) async {
     useSurface(tester);
@@ -123,7 +140,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tile-movie-2')), findsOneWidget);
-  });
+  }, variant: _variant);
 
   testWidgets('tap opens the title', (tester) async {
     useSurface(tester);
@@ -135,7 +152,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tile-movie-5')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('detail-watched')), findsOneWidget);
-  });
+  }, variant: _variant);
 
   testWidgets('removing the last watchlist title shows the empty state', (
     tester,
@@ -177,7 +194,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('tile-movie-3')), findsNothing);
     expect(find.text('Nothing to watch yet'), findsOneWidget);
-  });
+  }, variant: _variant);
 
   testWidgets('my list fits text scale 2.0 on a small phone', (tester) async {
     useSurface(tester, textScale: 2);
@@ -185,5 +202,53 @@ void main() {
     await tester.pumpAndSettle();
     await openMyList(tester);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: _variant);
+
+  testWidgets('controls stay pinned after scrolling', (tester) async {
+    useSurface(tester);
+    await tester.pumpWidget(testApp(browse: (_) => page(many())));
+    await tester.pumpAndSettle();
+    await openMyList(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    for (final key in const [
+      'my-list-Watchlist',
+      'my-list-Favorites',
+      'my-list-movie',
+      'my-list-tv',
+    ]) {
+      expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget);
+    }
+  }, variant: _variant);
+
+  testWidgets('a new segment returns to the top', (tester) async {
+    useSurface(tester);
+    await tester.pumpWidget(testApp(browse: (_) => page(many())));
+    await tester.pumpAndSettle();
+    await openMyList(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final position = tester.state<ScrollableState>(scrollable.first).position;
+    expect(position.pixels, greaterThan(0));
+    await tester.tap(find.byKey(const ValueKey('my-list-Favorites')));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+  }, variant: _variant);
+
+  testWidgets('tapping the active My List tab scrolls to the top', (
+    tester,
+  ) async {
+    useSurface(tester);
+    await tester.pumpWidget(testApp(browse: (_) => page(many())));
+    await tester.pumpAndSettle();
+    await openMyList(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final position = tester.state<ScrollableState>(scrollable.first).position;
+    expect(position.pixels, greaterThan(0));
+
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+  }, variant: _variant);
 }

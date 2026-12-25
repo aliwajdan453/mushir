@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/pressable.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+
+const _size = 56.0;
 
 class RoundAction extends StatelessWidget {
   const RoundAction({
@@ -15,7 +18,7 @@ class RoundAction extends StatelessWidget {
     this.filled = false,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String label;
   final VoidCallback onPressed;
   final bool filled;
@@ -27,38 +30,46 @@ class RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      semanticLabel: label,
-      pressedScale: 0.94,
-      onTap: _press,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Pressable(
+          semanticLabel: label,
+          pressedScale: 0.9,
+          inkRadius: BorderRadius.circular(_size / 2),
+          onTap: _press,
+          child: Container(
+            width: _size,
+            height: _size,
             decoration: BoxDecoration(
               color: filled ? AppColors.ink : AppColors.surface,
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: AppIcon(
               icon,
               color: filled ? AppColors.onDark : AppColors.ink,
               size: 26,
             ),
           ),
-          const SizedBox(height: AppSpace.s4),
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.5,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              style: AppText.caption,
+        ),
+        const SizedBox(height: AppSpace.s4),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: _press,
+          child: ExcludeSemantics(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: AppText.caption,
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

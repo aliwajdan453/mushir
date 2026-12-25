@@ -38,8 +38,7 @@ Never import go_router or call `Navigator` outside `lib/core/router/`. Use
 
 - Relative imports inside the package.
 - `package:material_ui/material_ui.dart`, never `package:flutter/material.dart`.
-- `package:cupertino_ui/cupertino_ui.dart` is not used yet. When the iOS look
-  is added, import it only in `lib/core/design_system/`.
+- `package:cupertino_ui/cupertino_ui.dart` only in `lib/core/design_system/`.
 
 ## Comments
 

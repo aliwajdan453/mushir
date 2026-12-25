@@ -8,28 +8,24 @@ import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/widgets/poster_hero.dart';
 import '../../../shared/titles/widgets/poster_image.dart';
 
-/// One card of the swipe deck. [stamp] is -1..1 (pass .. watched).
+/// One card of the swipe deck; built once per title and width.
 class DeckCard extends StatelessWidget {
-  const DeckCard({
-    super.key,
-    required this.title,
-    required this.width,
-    this.stamp = 0,
-    this.heroTag,
-  });
+  DeckCard({super.key, required this.title, required this.width, this.heroTag})
+    : meta = _metaOf(title);
 
   final TitleView title;
   final double width;
-  final double stamp;
   final Object? heroTag;
+  final String meta;
+
+  static String _metaOf(TitleView title) => [
+    ?yearLabel(title.releaseDate, title.year),
+    if (title.voteAverage != null && title.voteAverage! > 0)
+      title.voteAverage!.toStringAsFixed(1),
+  ].join('  ·  ');
 
   @override
   Widget build(BuildContext context) {
-    final meta = [
-      ?yearLabel(title.releaseDate, title.year),
-      if (title.voteAverage != null && title.voteAverage! > 0)
-        title.voteAverage!.toStringAsFixed(1),
-    ].join('  ·  ');
     Widget poster = PosterImage(
       path: title.posterPath,
       title: title.title,
@@ -106,16 +102,6 @@ class DeckCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (stamp.abs() > 0.15)
-              Positioned(
-                top: AppSpace.s20,
-                left: stamp > 0 ? AppSpace.s20 : null,
-                right: stamp < 0 ? AppSpace.s20 : null,
-                child: Opacity(
-                  opacity: stamp.abs().clamp(0.0, 1.0),
-                  child: _Stamp(label: stamp > 0 ? 'WATCHED' : 'PASS'),
-                ),
-              ),
           ],
         ),
       ),
@@ -123,24 +109,29 @@ class DeckCard extends StatelessWidget {
   }
 }
 
-class _Stamp extends StatelessWidget {
-  const _Stamp({required this.label});
+/// Fades with [opacity]; mounted at all times so showing it costs no build.
+class DeckStamp extends StatelessWidget {
+  const DeckStamp({super.key, required this.label, required this.opacity});
 
   final String label;
+  final Animation<double> opacity;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.poster),
-        border: Border.all(color: AppColors.onDark, width: 2),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s12,
-          vertical: AppSpace.s4,
+    return FadeTransition(
+      opacity: opacity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.poster),
+          border: Border.all(color: AppColors.onDark, width: 2),
         ),
-        child: Text(label, style: AppText.stamp),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s12,
+            vertical: AppSpace.s4,
+          ),
+          child: Text(label, style: AppText.stamp),
+        ),
       ),
     );
   }

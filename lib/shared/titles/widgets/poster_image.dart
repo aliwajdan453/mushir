@@ -20,6 +20,7 @@ class PosterImage extends StatelessWidget {
     this.cacheWidth = 120,
     this.radius = AppRadius.poster,
     this.fit = BoxFit.cover,
+    this.opacity = 1,
   });
 
   final String? path;
@@ -29,6 +30,9 @@ class PosterImage extends StatelessWidget {
   final double radius;
   final BoxFit fit;
 
+  /// Dims the poster without a saveLayer.
+  final double opacity;
+
   @override
   Widget build(BuildContext context) {
     final url = imageUrl(path, size);
@@ -36,11 +40,15 @@ class PosterImage extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: url == null
-          ? PosterPlaceholder(title: title)
+          ? _DimmedPlaceholder(title: title, opacity: opacity)
           : CachedNetworkImage(
               imageUrl: url,
               cacheManager: posterCache,
               fit: fit,
+              color: opacity < 1
+                  ? Color.fromRGBO(255, 255, 255, opacity)
+                  : null,
+              colorBlendMode: opacity < 1 ? BlendMode.modulate : null,
               width: double.infinity,
               height: double.infinity,
               memCacheWidth: (cacheWidth * dpr).round(),
@@ -49,6 +57,25 @@ class PosterImage extends StatelessWidget {
               placeholder: (_, _) => const Shimmer(),
               errorWidget: (_, _, _) => PosterPlaceholder(title: title),
             ),
+    );
+  }
+}
+
+class _DimmedPlaceholder extends StatelessWidget {
+  const _DimmedPlaceholder({required this.title, required this.opacity});
+
+  final String title;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    if (opacity >= 1) return PosterPlaceholder(title: title);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PosterPlaceholder(title: title),
+        ColoredBox(color: AppColors.canvas.withValues(alpha: 1 - opacity)),
+      ],
     );
   }
 }

@@ -13,8 +13,8 @@ loading poster images from `image.tmdb.org`.
 - First launch copies the bundled catalog to disk, with a progress screen.
 - Onboarding: a short intro, then pick titles you like from new releases and
   highly rated ones, or skip.
-- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass
-  or rate.
+- Discover: a swipe deck of unseen titles, movies or TV. Mark watched, pass,
+  rate or add to your watchlist.
 - Library: browse, search, filter (all, watched, rated, not interested), filter
   by genre and sort (popular, top rated, newest).
 - My List: your watchlist and your favorites.
@@ -137,8 +137,6 @@ Planned, not built:
 - On-device LLM suggestions. Not started. TMDB's API terms restrict using its
   data with machine-learning or AI applications, so the data source terms must
   be settled first.
-- A native Cupertino look on iOS. `cupertino_ui` is a dependency but no screen
-  uses it yet.
 - Undo in Discover. The logic exists (`Marks.restore`), but no screen offers it.
 - An in-app credit for TMDB (an About screen). Today the notice is only in
   this README.

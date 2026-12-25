@@ -92,7 +92,9 @@ class FakeMarks extends Marks {
 
   @override
   Future<void> setWatchlisted(int id, String type, bool value) async =>
-      log.add('watchlist:$type:$id:$value');
+      failWith != null
+      ? throw failWith!
+      : log.add('watchlist:$type:$id:$value');
 
   @override
   Future<void> rateAndReview(
@@ -134,15 +136,16 @@ class FakeOnboarding extends Onboarding {
 }
 
 class FakeBrowse extends Browse {
-  FakeBrowse(this.pages);
+  FakeBrowse(this.pages, {this.onLoadMore});
 
   final FutureOr<BrowsePage> Function(BrowseQuery query) pages;
+  final void Function()? onLoadMore;
 
   @override
   Future<BrowsePage> build(BrowseQuery query) async => pages(query);
 
   @override
-  Future<void> loadMore() async {}
+  Future<void> loadMore() async => onLoadMore?.call();
 }
 
 class FakeDeck extends Deck {
@@ -179,6 +182,7 @@ Widget testApp({
   Map<String, List<TitleView>>? picks,
   Map<String, List<TitleView>>? recent,
   FakeMarks? marks,
+  void Function()? onLoadMore,
 }) {
   final overrides = <Override>[
     install ??
@@ -192,7 +196,10 @@ Widget testApp({
       (type) => FakeDeck(deck ?? [fakeTitle(1), fakeTitle(2), fakeTitle(3)]),
     ),
     browseProvider.overrideWith2(
-      (query) => FakeBrowse(browse ?? (_) => page([fakeTitle(1)])),
+      (query) => FakeBrowse(
+        browse ?? (_) => page([fakeTitle(1)]),
+        onLoadMore: onLoadMore,
+      ),
     ),
     onboardingPicksProvider.overrideWith(
       (ref, type) => (picks ?? const {})[type] ?? <TitleView>[],

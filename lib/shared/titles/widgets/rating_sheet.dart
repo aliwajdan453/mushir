@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/app_sheet.dart';
+import '../../../core/design_system/components/app_text_area.dart';
 import '../../../core/design_system/components/primary_button.dart';
 import '../../../core/design_system/components/star_rating.dart';
-import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../core/router/overlay_navigation.dart';
@@ -23,27 +24,26 @@ Future<RatingResult?> showRatingSheet(
   required int? rating,
   required String? review,
 }) {
-  return showModalBottomSheet<RatingResult>(
-    context: context,
-    backgroundColor: AppColors.surface,
-    showDragHandle: true,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.sheet),
-      ),
+  return showAppSheet<RatingResult>(
+    context,
+    builder: (_, controller) => _RatingSheet(
+      controller: controller,
+      title: title,
+      rating: rating,
+      review: review,
     ),
-    builder: (_) => _RatingSheet(title: title, rating: rating, review: review),
   );
 }
 
 class _RatingSheet extends StatefulWidget {
   const _RatingSheet({
+    required this.controller,
     required this.title,
     required this.rating,
     required this.review,
   });
 
+  final ScrollController controller;
   final String title;
   final int? rating;
   final String? review;
@@ -53,19 +53,21 @@ class _RatingSheet extends StatefulWidget {
 }
 
 class _RatingSheetState extends State<_RatingSheet> {
-  late final TextEditingController _controller = TextEditingController(
+  late final TextEditingController _text = TextEditingController(
     text: widget.review,
   );
   late int? _rating = widget.rating;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _text.dispose();
     super.dispose();
   }
 
+  void _setRating(int? value) => setState(() => _rating = value);
+
   void _save() {
-    final text = _controller.text.trim();
+    final text = _text.text.trim();
     context.dismissOverlay<RatingResult>((
       rating: _rating,
       review: text.isEmpty ? null : text,
@@ -74,102 +76,91 @@ class _RatingSheetState extends State<_RatingSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
     final hadMarks =
         widget.rating != null || (widget.review?.trim().isNotEmpty ?? false);
-    return Padding(
-      padding: EdgeInsets.only(bottom: inset),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.page,
-            AppSpace.s8,
-            AppSpace.page,
-            AppSpace.s24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.heading,
-              ),
-              const SizedBox(height: AppSpace.s4),
-              const Text(
-                'Rate this title',
-                textAlign: TextAlign.center,
-                style: AppText.subhead,
-              ),
-              const SizedBox(height: AppSpace.s12),
-              Center(
-                child: StarRating(
-                  rating: _rating,
-                  onChanged: (value) => setState(() => _rating = value),
-                ),
-              ),
-              ListenableBuilder(
-                listenable: _controller,
-                builder: (context, _) {
-                  final show =
-                      hadMarks ||
-                      _rating != null ||
-                      _controller.text.trim().isNotEmpty;
-                  if (!show) return const SizedBox.shrink();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: AppSpace.s12),
-                      ExcludeSemantics(
-                        child: Text(
-                          '${reviewPrompt(_rating)} (optional)',
-                          style: AppText.subhead,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.s8),
-                      Semantics(
-                        label: '${reviewPrompt(_rating)} (optional)',
-                        child: TextField(
-                          key: const ValueKey('review-field'),
-                          controller: _controller,
-                          minLines: 2,
-                          maxLines: 4,
-                          maxLength: 1000,
-                          keyboardType: TextInputType.multiline,
-                          textCapitalization: TextCapitalization.sentences,
-                          cursorColor: AppColors.ink,
-                          style: AppText.body,
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: AppColors.fill,
-                            counterText: '',
-                            contentPadding: const EdgeInsets.all(AppSpace.s12),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.control,
-                              ),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.s12),
-                      PrimaryButton(
-                        key: const ValueKey('rating-save'),
-                        label: 'Save',
-                        onPressed: _save,
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        controller: widget.controller,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.page,
+          AppSpace.s8,
+          AppSpace.page,
+          AppSpace.s24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.heading,
+            ),
+            const SizedBox(height: AppSpace.s4),
+            const Text(
+              'Rate this title',
+              textAlign: TextAlign.center,
+              style: AppText.subhead,
+            ),
+            const SizedBox(height: AppSpace.s12),
+            Center(
+              child: StarRating(rating: _rating, onChanged: _setRating),
+            ),
+            ListenableBuilder(
+              listenable: _text,
+              builder: (context, _) {
+                final show =
+                    hadMarks || _rating != null || _text.text.trim().isNotEmpty;
+                if (!show) return const SizedBox.shrink();
+                return _ReviewSection(
+                  prompt: '${reviewPrompt(_rating)} (optional)',
+                  controller: _text,
+                  onSave: _save,
+                );
+              },
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _ReviewSection extends StatelessWidget {
+  const _ReviewSection({
+    required this.prompt,
+    required this.controller,
+    required this.onSave,
+  });
+
+  final String prompt;
+  final TextEditingController controller;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpace.s12),
+        ExcludeSemantics(child: Text(prompt, style: AppText.subhead)),
+        const SizedBox(height: AppSpace.s8),
+        AppTextArea(
+          key: const ValueKey('review-field'),
+          controller: controller,
+          semanticLabel: prompt,
+          maxLength: 1000,
+        ),
+        const SizedBox(height: AppSpace.s12),
+        PrimaryButton(
+          key: const ValueKey('rating-save'),
+          label: 'Save',
+          onPressed: onSave,
+        ),
+      ],
     );
   }
 }

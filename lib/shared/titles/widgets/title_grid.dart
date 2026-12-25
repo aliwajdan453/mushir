@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/components/app_spinner.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../models/title_view.dart';
 import 'masonry_delegate.dart';
@@ -51,16 +51,7 @@ class TitleGrid extends StatelessWidget {
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpace.s24),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
+                child: Center(child: AppSpinner(size: 20)),
               ),
             ),
         ],

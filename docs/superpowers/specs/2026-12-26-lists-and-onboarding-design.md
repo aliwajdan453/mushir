@@ -35,5 +35,7 @@ the way they did. Posters should feel alive while they load.
 
 ## Non-goals
 
-Network sync, sharing, reviews from other people, a watchlist action on the
-swipe deck.
+Network sync, sharing, reviews from other people.
+
+Changed later on 2026-12-26: the maintainer asked for a watchlist button on the
+swipe deck, which was a non-goal at first.

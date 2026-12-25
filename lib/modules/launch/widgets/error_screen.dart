@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/primary_button.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 
@@ -29,6 +30,12 @@ class ErrorScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  const AppIcon(
+                    AppIcons.error,
+                    size: AppSpace.s48,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(height: AppSpace.s16),
                   Text(
                     title,
                     textAlign: TextAlign.center,
@@ -43,10 +50,13 @@ class ErrorScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpace.s24),
-                  PrimaryButton(
-                    key: const ValueKey('retry'),
-                    label: 'Retry',
-                    onPressed: onRetry,
+                  SizedBox(
+                    width: double.infinity,
+                    child: PrimaryButton(
+                      key: const ValueKey('retry'),
+                      label: 'Retry',
+                      onPressed: onRetry,
+                    ),
                   ),
                 ],
               ),

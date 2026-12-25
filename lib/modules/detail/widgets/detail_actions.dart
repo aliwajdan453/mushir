@@ -1,9 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/components/app_snack.dart';
+import '../../../core/design_system/components/app_message.dart';
 import '../../../core/design_system/components/primary_button.dart';
 import '../../../core/design_system/components/star_rating.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
+import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/models/title_view.dart';
@@ -20,7 +23,7 @@ Future<void> runMark(
     await action();
   } catch (_) {
     if (context.mounted) {
-      showAppSnack(context, 'Could not save that. Try again.');
+      showAppMessage(context, 'Could not save that. Try again.');
     }
   }
 }
@@ -51,6 +54,11 @@ class DetailActions extends ConsumerWidget {
     );
   }
 
+  Future<void> _toggle(BuildContext context, Future<void> Function() action) {
+    HapticFeedback.selectionClick();
+    return runMark(context, action);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final marks = ref.read(marksProvider.notifier);
@@ -62,12 +70,11 @@ class DetailActions extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: PrimaryButton(
-                  key: const ValueKey('detail-watched'),
+                child: _MarkButton(
+                  buttonKey: const ValueKey('detail-watched'),
                   label: title.watched ? 'Watched' : 'Mark watched',
-                  icon: title.watched ? Icons.check_rounded : null,
-                  filled: title.watched,
-                  onPressed: () => runMark(
+                  on: title.watched,
+                  onPressed: () => _toggle(
                     context,
                     () =>
                         marks.setWatched(title.id, title.type, !title.watched),
@@ -76,12 +83,11 @@ class DetailActions extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpace.s12),
               Expanded(
-                child: PrimaryButton(
-                  key: const ValueKey('detail-pass'),
+                child: _MarkButton(
+                  buttonKey: const ValueKey('detail-pass'),
                   label: 'Not interested',
-                  icon: title.notInterested ? Icons.check_rounded : null,
-                  filled: title.notInterested,
-                  onPressed: () => runMark(
+                  on: title.notInterested,
+                  onPressed: () => _toggle(
                     context,
                     () => marks.setNotInterested(
                       title.id,
@@ -117,6 +123,44 @@ class DetailActions extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Cross-fades the button when its mark flips.
+class _MarkButton extends StatelessWidget {
+  const _MarkButton({
+    required this.buttonKey,
+    required this.label,
+    required this.on,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final bool on;
+  final VoidCallback onPressed;
+
+  // The default layout shrinks the button to its label.
+  static Widget _fill(Widget? current, List<Widget> previous) =>
+      Stack(fit: StackFit.expand, children: [...previous, ?current]);
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: AppMotion.of(context, AppMotion.quick),
+      switchInCurve: AppMotion.curve,
+      layoutBuilder: _fill,
+      child: KeyedSubtree(
+        key: ValueKey(on),
+        child: PrimaryButton(
+          key: buttonKey,
+          label: label,
+          icon: on ? AppIcons.check : null,
+          filled: on,
+          onPressed: onPressed,
+        ),
+      ),
     );
   }
 }

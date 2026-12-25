@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/primary_button.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 
@@ -33,17 +34,17 @@ class IntroView extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpace.s32),
                     const _Row(
-                      icon: Icons.style_rounded,
+                      icon: AppIcons.discoverFilled,
                       title: 'Swipe to discover',
                       body: 'Go through suggestions based on your taste.',
                     ),
                     const _Row(
-                      icon: Icons.bookmark_border_rounded,
+                      icon: AppIcons.watchlist,
                       title: 'Keep your lists',
                       body: 'Save what to watch next and mark your favorites.',
                     ),
                     const _Row(
-                      icon: Icons.lock_outline_rounded,
+                      icon: AppIcons.private,
                       title: 'Stays on your phone',
                       body: 'No account. Your picks and ratings never leave this device.',
                     ),
@@ -78,7 +79,7 @@ class IntroView extends StatelessWidget {
 class _Row extends StatelessWidget {
   const _Row({required this.icon, required this.title, required this.body});
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String body;
 
@@ -89,7 +90,9 @@ class _Row extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeSemantics(child: Icon(icon, color: AppColors.ink)),
+          ExcludeSemantics(
+            child: AppIcon(icon, size: 24, color: AppColors.ink),
+          ),
           const SizedBox(width: AppSpace.s16),
           Expanded(
             child: Column(

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 
 class WatchedBadge extends StatelessWidget {
   const WatchedBadge({super.key, this.size = 20});
@@ -16,11 +17,7 @@ class WatchedBadge extends StatelessWidget {
         color: AppColors.ink,
         shape: BoxShape.circle,
       ),
-      child: Icon(
-        Icons.check_rounded,
-        size: size * 0.7,
-        color: AppColors.onDark,
-      ),
+      child: AppIcon(AppIcons.check, size: size * 0.7, color: AppColors.onDark),
     );
   }
 }

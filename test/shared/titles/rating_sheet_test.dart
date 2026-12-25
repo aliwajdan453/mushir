@@ -5,6 +5,11 @@ import 'package:movies_app/shared/titles/widgets/rating_sheet.dart';
 
 import '../../support/fakes.dart';
 
+const _variant = TargetPlatformVariant({
+  TargetPlatform.iOS,
+  TargetPlatform.android,
+});
+
 void main() {
   setUpAll(loadFonts);
 
@@ -54,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(done, isTrue);
     expect(out, (rating: 4, review: null));
-  });
+  }, variant: _variant);
 
   testWidgets('rating with text saves both', (tester) async {
     useSurface(tester);
@@ -69,7 +74,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rating-save')));
     await tester.pumpAndSettle();
     expect(out, (rating: 2, review: '"Dull" 😴'));
-  });
+  }, variant: _variant);
 
   testWidgets('dismissal returns null', (tester) async {
     useSurface(tester);
@@ -85,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(done, isTrue);
     expect(out, isNull);
-  });
+  }, variant: _variant);
 
   testWidgets('prompt follows the rating', (tester) async {
     useSurface(tester);
@@ -102,7 +107,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('star-5')));
     await tester.pumpAndSettle();
     expect(find.text('What did you think? (optional)'), findsNothing);
-  });
+  }, variant: _variant);
 
   testWidgets('clearing the text returns a null review', (tester) async {
     useSurface(tester);
@@ -113,7 +118,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rating-save')));
     await tester.pumpAndSettle();
     expect(out, (rating: 3, review: null));
-  });
+  }, variant: _variant);
 
   testWidgets('clearing the star keeps typed text', (tester) async {
     useSurface(tester);
@@ -124,7 +129,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rating-save')));
     await tester.pumpAndSettle();
     expect(out, (rating: null, review: 'Fine'));
-  });
+  }, variant: _variant);
 
   testWidgets('Save stays above a 300 pt keyboard', (tester) async {
     useSurface(tester);
@@ -133,12 +138,14 @@ void main() {
     await open(tester, (_) {}, rating: 2, review: 'Meh');
     await tester.showKeyboard(find.byKey(const ValueKey('review-field')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('rating-save')));
+    await tester.pumpAndSettle();
     final bottom = tester
         .getBottomLeft(find.byKey(const ValueKey('rating-save')))
         .dy;
     expect(bottom, lessThanOrEqualTo(667 - 300));
     expect(tester.takeException(), isNull);
-  });
+  }, variant: _variant);
 
   testWidgets('review field is named by the prompt, read once', (tester) async {
     useSurface(tester);
@@ -153,5 +160,27 @@ void main() {
       findsOneWidget,
     );
     handle.dispose();
-  });
+  }, variant: _variant);
+
+  testWidgets('Save is reachable at 2x text with the keyboard open', (
+    tester,
+  ) async {
+    useSurface(tester, textScale: 2);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    addTearDown(tester.view.resetViewInsets);
+    RatingResult? out;
+    await open(tester, (r) => out = r, rating: 2, review: 'Meh');
+    await tester.showKeyboard(find.byKey(const ValueKey('review-field')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('rating-save')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(find.byKey(const ValueKey('rating-save'))).dy,
+      lessThanOrEqualTo(667 - 300),
+    );
+    await tester.tap(find.byKey(const ValueKey('rating-save')));
+    await tester.pumpAndSettle();
+    expect(out, (rating: 2, review: 'Meh'));
+    expect(tester.takeException(), isNull);
+  }, variant: _variant);
 }

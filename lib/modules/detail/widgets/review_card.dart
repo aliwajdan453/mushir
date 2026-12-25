@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/pressable.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/widgets/rating_sheet.dart';
@@ -18,44 +20,41 @@ class ReviewCard extends StatelessWidget {
   final String? review;
   final VoidCallback onTap;
 
+  static const _radius = BorderRadius.all(Radius.circular(AppRadius.control));
+
   @override
   Widget build(BuildContext context) {
     final text = review;
     final shown = text ?? '${reviewPrompt(rating)} (optional)';
-    return Semantics(
-      button: true,
-      label: shown,
-      excludeSemantics: true,
+    return Pressable(
+      key: const ValueKey('detail-review'),
+      semanticLabel: shown,
       onTap: onTap,
-      child: GestureDetector(
-        key: const ValueKey('detail-review'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
-          padding: const EdgeInsets.all(AppSpace.s12),
-          decoration: BoxDecoration(
-            color: AppColors.fill,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  shown,
-                  style: text == null
-                      ? AppText.body.copyWith(color: AppColors.textSecondary)
-                      : AppText.body,
-                ),
+      inkRadius: _radius,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppSpace.minTarget),
+        padding: const EdgeInsets.all(AppSpace.s12),
+        decoration: const BoxDecoration(
+          color: AppColors.fill,
+          borderRadius: _radius,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                shown,
+                style: text == null
+                    ? AppText.body.copyWith(color: AppColors.textSecondary)
+                    : AppText.body,
               ),
-              const SizedBox(width: AppSpace.s8),
-              const Icon(
-                Icons.edit_outlined,
-                size: 20,
-                color: AppColors.textSecondary,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: AppSpace.s8),
+            const AppIcon(
+              AppIcons.edit,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
+          ],
         ),
       ),
     );

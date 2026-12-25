@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
-import 'package:flutter/physics.dart';
 
 class DragSample {
   const DragSample(this.position, this.time);
@@ -35,22 +32,4 @@ Offset releaseVelocity(List<DragSample> samples, DragEndDetails details) {
     }
   }
   return details.velocity.pixelsPerSecond;
-}
-
-double projectDistance(double velocity) {
-  const deceleration = 0.998;
-  return (velocity / 1000) * deceleration / (1 - deceleration);
-}
-
-SpringDescription springDescription({
-  required bool bounce,
-  required double response,
-}) {
-  final omega = 2 * math.pi / response;
-  final ratio = bounce ? 0.82 : 1.0;
-  return SpringDescription(
-    mass: 1,
-    stiffness: omega * omega,
-    damping: 2 * ratio * omega,
-  );
 }

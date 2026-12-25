@@ -15,32 +15,35 @@ class DelayedReveal extends StatefulWidget {
   State<DelayedReveal> createState() => _DelayedRevealState();
 }
 
-class _DelayedRevealState extends State<DelayedReveal> {
+class _DelayedRevealState extends State<DelayedReveal>
+    with SingleTickerProviderStateMixin {
   late final Timer _timer;
+  late final AnimationController _fade = AnimationController(vsync: this);
   bool _shown = false;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(widget.delay, () {
-      if (mounted) setState(() => _shown = true);
-    });
+    _timer = Timer(widget.delay, _reveal);
   }
 
   @override
   void dispose() {
     _timer.cancel();
+    _fade.dispose();
     super.dispose();
+  }
+
+  void _reveal() {
+    if (!mounted) return;
+    _fade.duration = AppMotion.of(context, AppMotion.medium);
+    setState(() => _shown = true);
+    _fade.forward();
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_shown) return const SizedBox.shrink();
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: AppMotion.of(context, AppMotion.medium),
-      builder: (context, value, child) => Opacity(opacity: value, child: child),
-      child: widget.child,
-    );
+    return FadeTransition(opacity: _fade, child: widget.child);
   }
 }

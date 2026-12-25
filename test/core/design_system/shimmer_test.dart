@@ -18,20 +18,28 @@ void main() {
     expect(AppMotion.shimmer, const Duration(milliseconds: 1200));
   });
 
-  testWidgets('sweep moves between frames', (tester) async {
+  testWidgets('sweep repaints without rebuilding', (tester) async {
     await tester.pumpWidget(_host());
-    Decoration sweep() =>
-        tester.widget<DecoratedBox>(find.byType(DecoratedBox)).decoration;
-    final before = sweep();
+    final paint = find.descendant(
+      of: find.byType(Shimmer),
+      matching: find.byType(CustomPaint),
+    );
+    final before = tester.widget<CustomPaint>(paint);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(sweep(), isNot(before));
+    expect(tester.widget<CustomPaint>(paint), same(before));
     expect(tester.hasRunningAnimations, isTrue);
+    expect(find.byType(Shimmer), paints..rect());
+  });
+
+  testWidgets('pauses when its ticker mode is off', (tester) async {
+    await tester.pumpWidget(TickerMode(enabled: false, child: _host()));
+    expect(tester.binding.transientCallbackCount, 0);
   });
 
   testWidgets('reduced motion is a still fill with no ticker', (tester) async {
     await tester.pumpWidget(_host(reduce: true));
     expect(tester.binding.transientCallbackCount, 0);
-    expect(find.byType(DecoratedBox), findsNothing);
+    expect(find.byType(CustomPaint), findsNothing);
     final box = tester.widget<ColoredBox>(find.byType(ColoredBox));
     expect(box.color, AppColors.fill);
   });
