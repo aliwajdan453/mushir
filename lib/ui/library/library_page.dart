@@ -1,0 +1,202 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:movies_app/providers/catalog.dart';
+import 'package:movies_app/ui/common/debouncer.dart';
+import 'package:movies_app/ui/common/empty_state.dart';
+import 'package:movies_app/ui/common/poster_grid.dart';
+import 'package:movies_app/ui/common/segmented_tabs.dart';
+import 'package:movies_app/ui/detail/detail_page.dart';
+import 'package:movies_app/ui/library/library_controls.dart';
+import 'package:movies_app/ui/library/library_grid.dart';
+import 'package:movies_app/ui/library/library_empty.dart';
+import 'package:movies_app/ui/library/library_header.dart';
+import 'package:movies_app/ui/theme.dart';
+
+class LibraryPage extends ConsumerStatefulWidget {
+  const LibraryPage({super.key});
+
+  @override
+  ConsumerState<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends ConsumerState<LibraryPage> {
+  final _scroll = ScrollController();
+  final _search = TextEditingController();
+  final _debounce = Debouncer(AppMotion.searchDebounce);
+  String _type = 'movie';
+  String _text = '';
+  LibraryFilter _filter = LibraryFilter.all;
+  BrowseSort _sort = BrowseSort.popular;
+  int? _genreId;
+  bool _loadingMore = false;
+
+  // Previous results stay on screen while a new query loads.
+  BrowsePage? _lastPage;
+
+  BrowseQuery get _query => BrowseQuery(
+    type: _type,
+    filter: _filter,
+    genreId: _genreId,
+    sort: _sort,
+    query: _text,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_maybeLoadMore);
+  }
+
+  @override
+  void dispose() {
+    _debounce.cancel();
+    _scroll.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _maybeLoadMore() {
+    if (_loadingMore || !_scroll.hasClients) return;
+    if (_lastPage?.hasMore != true) return;
+    if (_scroll.position.extentAfter > 900) return;
+    _loadingMore = true;
+    ref
+        .read(browseProvider(_query).notifier)
+        .loadMore()
+        .catchError((Object _) {})
+        .whenComplete(() => _loadingMore = false);
+  }
+
+  void _open(TitleView title) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DetailPage(
+          id: title.id,
+          type: title.type,
+          seed: title,
+          heroTag: 'library-${title.type}-${title.id}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onMenu(LibraryMenuAction action) async {
+    final redo = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Redo onboarding?'),
+        content: const Text('You will pick what you have watched again.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('redo-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Redo'),
+          ),
+        ],
+      ),
+    );
+    if (redo == true) await ref.read(onboardingProvider.notifier).reset();
+  }
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() {
+      _text = '';
+      _genreId = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = ref.watch(browseProvider(_query));
+    final fresh = page.value;
+    if (fresh != null) _lastPage = fresh;
+    final shown = fresh ?? _lastPage;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());
+
+    return SafeArea(
+      bottom: false,
+      child: CustomScrollView(
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              AppSpace.s8,
+              AppSpace.s8,
+              AppSpace.s12,
+            ),
+            sliver: SliverToBoxAdapter(child: LibraryHeader(onMenu: _onMenu)),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+            sliver: SliverToBoxAdapter(
+              child: SegmentedTabs<String>(
+                keyPrefix: 'library-type',
+                options: const [
+                  SegmentOption('movie', 'Movies'),
+                  SegmentOption('tv', 'Shows'),
+                ],
+                selected: _type,
+                onChanged: (value) => setState(() {
+                  _type = value;
+                  _genreId = null;
+                }),
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpace.s12)),
+          SliverToBoxAdapter(
+            child: LibraryControls(
+              type: _type,
+              search: _search,
+              onQuery: (text) => _debounce.run(() {
+                if (mounted) setState(() => _text = text.trim());
+              }),
+              filter: _filter,
+              onFilter: (value) => setState(() => _filter = value),
+              genreId: _genreId,
+              onGenre: (id) => setState(() => _genreId = id),
+              sort: _sort,
+              onSort: (value) => setState(() => _sort = value),
+            ),
+          ),
+          if (shown == null && page.hasError)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Could not load titles',
+                message: 'Something went wrong on this phone.',
+                actionLabel: 'Retry',
+                onAction: () => ref.invalidate(browseProvider(_query)),
+              ),
+            )
+          else if (shown == null)
+            const PosterGridSkeleton()
+          else if (shown.titles.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: LibraryEmpty(
+                filter: _filter,
+                query: _text,
+                hasGenre: _genreId != null,
+                onClear: _clearFilters,
+              ),
+            )
+          else
+            LibraryGrid(
+              titles: shown.titles,
+              hasMore: shown.hasMore,
+              onOpen: _open,
+            ),
+        ],
+      ),
+    );
+  }
+}

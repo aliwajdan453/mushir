@@ -1,0 +1,91 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:movies_app/ui/format.dart';
+import 'package:movies_app/ui/theme.dart';
+
+/// Network poster with a designed fallback that shows the title.
+/// [cacheWidth] is the displayed logical width; it bounds decoded size.
+class PosterImage extends StatelessWidget {
+  const PosterImage({
+    super.key,
+    required this.path,
+    required this.title,
+    this.size = PosterSize.w342,
+    this.cacheWidth = 120,
+    this.radius = AppRadius.poster,
+    this.fit = BoxFit.cover,
+  });
+
+  final String? path;
+  final String title;
+  final PosterSize size;
+  final double cacheWidth;
+  final double radius;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl(path, size);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: url == null
+          ? PosterPlaceholder(title: title)
+          : CachedNetworkImage(
+              imageUrl: url,
+              fit: fit,
+              width: double.infinity,
+              height: double.infinity,
+              memCacheWidth: (cacheWidth * dpr).round(),
+              fadeInDuration: AppMotion.of(context, AppMotion.quick),
+              fadeOutDuration: Duration.zero,
+              placeholder: (_, _) => const ColoredBox(color: AppColors.fill),
+              errorWidget: (_, _, _) => PosterPlaceholder(title: title),
+            ),
+    );
+  }
+}
+
+class PosterPlaceholder extends StatelessWidget {
+  const PosterPlaceholder({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppColors.placeholder,
+      child: ClipRect(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.s8),
+          child: Center(
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.caption.copyWith(color: AppColors.ink),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Decodes a poster ahead of time so the next deck cards appear instantly.
+void precachePoster(BuildContext context, String? path, double cacheWidth) {
+  final url = imageUrl(path, PosterSize.w500);
+  if (url == null) return;
+  final dpr = MediaQuery.devicePixelRatioOf(context);
+  precacheImage(
+    ResizeImage.resizeIfNeeded(
+      (cacheWidth * dpr).round(),
+      null,
+      CachedNetworkImageProvider(url),
+    ),
+    context,
+    onError: (_, _) {},
+  );
+}

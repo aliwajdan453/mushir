@@ -1,0 +1,202 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:movies_app/providers/catalog.dart';
+import 'package:movies_app/ui/launch/app_gate.dart';
+import 'package:movies_app/ui/theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+TitleView fakeTitle(
+  int id, {
+  String type = 'movie',
+  String? name,
+  bool watched = false,
+  bool notInterested = false,
+  int? rating,
+  String overview = 'A short overview.',
+}) => TitleView(
+  id: id,
+  type: type,
+  title: name ?? 'Title $id',
+  overview: overview,
+  genreIds: const [18],
+  originalLanguage: 'en',
+  releaseDate: '2021-05-01',
+  year: 2021,
+  voteAverage: 8.1,
+  voteCount: 1200,
+  watched: watched,
+  notInterested: notInterested,
+  rating: rating,
+);
+
+/// Everything a field the UI treats as optional, left empty.
+TitleView bareTitle() => const TitleView(
+  id: 7,
+  type: 'movie',
+  title: 'Bare',
+  overview: '',
+  genreIds: [],
+  originalLanguage: '',
+);
+
+class FakeMarks extends Marks {
+  FakeMarks({this.failWith});
+
+  /// When set, every mark throws it.
+  final Object? failWith;
+  final log = <String>[];
+  final restored = <TitleMark>[];
+
+  @override
+  List<TitleMark> build() => const [];
+
+  @override
+  Future<TitleMark> current(int id, String type) async =>
+      TitleMark(id: id, type: type, rating: 3);
+
+  @override
+  Future<void> setWatched(int id, String type, bool value) async =>
+      failWith != null ? throw failWith! : log.add('watched:$type:$id:$value');
+
+  @override
+  Future<void> setRating(int id, String type, int? rating) async =>
+      log.add('rating:$type:$id:$rating');
+
+  @override
+  Future<void> setNotInterested(int id, String type, bool value) async =>
+      log.add('pass:$type:$id:$value');
+
+  @override
+  Future<void> restore(TitleMark previous) async => restored.add(previous);
+}
+
+class FakeOnboarding extends Onboarding {
+  FakeOnboarding({this.done = false});
+
+  final bool done;
+  static Set<({int id, String type})>? completedWith;
+  static bool failNext = false;
+
+  @override
+  Future<bool> build() async => done;
+
+  @override
+  Future<void> complete(Set<({int id, String type})> picks) async {
+    if (failNext) {
+      failNext = false;
+      throw StateError('disk full');
+    }
+    completedWith = picks;
+    state = const AsyncData(true);
+  }
+
+  @override
+  Future<void> skip() async => state = const AsyncData(true);
+
+  @override
+  Future<void> reset() async => state = const AsyncData(false);
+}
+
+class FakeBrowse extends Browse {
+  FakeBrowse(this.pages);
+
+  final FutureOr<BrowsePage> Function(BrowseQuery query) pages;
+
+  @override
+  Future<BrowsePage> build(BrowseQuery query) async => pages(query);
+
+  @override
+  Future<void> loadMore() async {}
+}
+
+class FakeDeck extends Deck {
+  FakeDeck(this.titles);
+
+  final List<TitleView> titles;
+
+  @override
+  Future<List<TitleView>> build(String type) async => titles;
+
+  @override
+  void remove(int id) {}
+}
+
+BrowsePage page(List<TitleView> titles) =>
+    BrowsePage(titles: titles, hasMore: false);
+
+Future<void> loadFonts() async {
+  final loader = FontLoader('PlusJakartaSans');
+  for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    loader.addFont(rootBundle.load('assets/fonts/PlusJakartaSans-$weight.ttf'));
+  }
+  await loader.load();
+}
+
+/// Home screen of the app with every provider the UI reads replaced.
+Widget testApp({
+  Widget? home,
+  Override? install,
+  Override? titleById,
+  Override? related,
+  bool onboarded = true,
+  List<TitleView>? deck,
+  FutureOr<BrowsePage> Function(BrowseQuery)? browse,
+  Map<String, List<TitleView>>? picks,
+  FakeMarks? marks,
+}) {
+  final overrides = <Override>[
+    install ??
+        catalogInstallProvider.overrideWith(
+          (ref) =>
+              Stream.value(const CatalogInstallState(progress: 1, ready: true)),
+        ),
+    onboardingProvider.overrideWith(() => FakeOnboarding(done: onboarded)),
+    marksProvider.overrideWith(() => marks ?? FakeMarks()),
+    deckProvider.overrideWith2(
+      (type) => FakeDeck(deck ?? [fakeTitle(1), fakeTitle(2), fakeTitle(3)]),
+    ),
+    browseProvider.overrideWith2(
+      (query) => FakeBrowse(browse ?? (_) => page([fakeTitle(1)])),
+    ),
+    onboardingPicksProvider.overrideWith(
+      (ref, type) => (picks ?? const {})[type] ?? <TitleView>[],
+    ),
+    titleById ??
+        titleByIdProvider.overrideWith(
+          (ref, arg) => fakeTitle(arg.$1, type: arg.$2),
+        ),
+    related ??
+        relatedTitlesProvider.overrideWith((ref, arg) => <RelatedTitle>[]),
+  ];
+  return ProviderScope(
+    overrides: overrides,
+    child: MaterialApp(
+      theme: buildAppTheme(),
+      debugShowCheckedModeBanner: false,
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        minScaleFactor: 1,
+        maxScaleFactor: 2,
+        child: child!,
+      ),
+      home: home ?? const AppGate(),
+    ),
+  );
+}
+
+void useSurface(
+  WidgetTester tester, {
+  Size size = const Size(375, 667),
+  double textScale = 1,
+}) {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(() {
+    tester.view.reset();
+    tester.platformDispatcher.clearAllTestValues();
+  });
+}

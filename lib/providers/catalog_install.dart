@@ -1,0 +1,35 @@
+import 'dart:async';
+
+import 'package:movies_app/data/browse_query.dart';
+import 'package:movies_app/providers/app_providers.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'catalog_install.g.dart';
+
+/// Copies the bundled catalog to disk on first launch (and on version change).
+/// `ref.invalidate(catalogInstallProvider)` retries after an error.
+@Riverpod(keepAlive: true)
+Stream<CatalogInstallState> catalogInstall(Ref ref) async* {
+  final installer = await ref.watch(catalogInstallerProvider.future);
+  final updates = StreamController<CatalogInstallState>();
+  void onProgress() => updates.add(
+    CatalogInstallState(progress: installer.progress.value, ready: false),
+  );
+  installer.progress.addListener(onProgress);
+  ref.onDispose(() {
+    installer.progress.removeListener(onProgress);
+    updates.close();
+  });
+
+  installer.ensureInstalled().then(
+    (_) {
+      updates.add(const CatalogInstallState(progress: 1, ready: true));
+      updates.close();
+    },
+    onError: (Object error, StackTrace stack) {
+      updates.addError(error, stack);
+      updates.close();
+    },
+  );
+  yield* updates.stream;
+}

@@ -1,0 +1,53 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:movies_app/ui/discover/discover_page.dart';
+import 'package:movies_app/ui/library/library_page.dart';
+import 'package:movies_app/ui/theme.dart';
+
+/// Two destinations kept alive in a bottom navigation bar.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _index,
+        children: [
+          DiscoverPage(onOpenLibrary: () => setState(() => _index = 1)),
+          const LibraryPage(),
+        ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: AppColors.hairline, width: 0.5),
+          ),
+        ),
+        child: NavigationBar(
+          key: const ValueKey('home-nav'),
+          selectedIndex: _index,
+          onDestinationSelected: (i) => setState(() => _index = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.style_outlined),
+              selectedIcon: Icon(Icons.style),
+              label: 'Discover',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
+              label: 'Library',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
