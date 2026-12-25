@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/app_choice_section.dart';
@@ -75,6 +78,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   void _reset() {
+    unawaited(HapticFeedback.selectionClick());
     _setGenre(null);
     _setSort(BrowseSort.popular);
   }

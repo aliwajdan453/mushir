@@ -44,6 +44,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('changing the rating keeps the review field and its text', (
+    tester,
+  ) async {
+    useSurface(tester);
+    await open(tester, (_) {});
+    await tester.tap(find.byKey(const ValueKey('star-4')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('review-field'));
+    await tester.tap(field);
+    await tester.enterText(field, 'Great');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('star-2')));
+    await tester.pumpAndSettle();
+    expect(field, findsOneWidget);
+    expect(find.text('Great'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+  });
+
   testWidgets('rating without text saves a null review', (tester) async {
     useSurface(tester);
     RatingResult? out;

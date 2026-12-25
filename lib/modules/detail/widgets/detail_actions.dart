@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/components/app_message.dart';
 import '../../../core/design_system/components/primary_button.dart';
+import '../../../core/design_system/components/size_fade.dart';
 import '../../../core/design_system/components/star_rating.dart';
 import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
@@ -11,57 +11,42 @@ import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/view_models/marks.dart';
-import '../../../shared/titles/widgets/rating_sheet.dart';
+import '../../../shared/titles/widgets/mark_actions.dart';
 import 'review_card.dart';
-
-/// Runs a mark write and shows one message if it fails.
-Future<void> runMark(
-  BuildContext context,
-  Future<void> Function() action,
-) async {
-  try {
-    await action();
-  } catch (_) {
-    if (context.mounted) {
-      showAppMessage(context, 'Could not save that. Try again.');
-    }
-  }
-}
 
 class DetailActions extends ConsumerWidget {
   const DetailActions({super.key, required this.title});
 
   final TitleView title;
 
-  Future<void> _review(BuildContext context, WidgetRef ref) async {
-    final result = await showRatingSheet(
-      context,
-      title: title.title,
-      rating: title.rating,
-      review: title.review,
-    );
-    if (result == null || !context.mounted) return;
-    await runMark(
-      context,
-      () => ref
-          .read(marksProvider.notifier)
-          .rateAndReview(
-            title.id,
-            title.type,
-            rating: result.rating,
-            review: result.review,
-          ),
-    );
-  }
-
   Future<void> _toggle(BuildContext context, Future<void> Function() action) {
     HapticFeedback.selectionClick();
     return runMark(context, action);
   }
 
+  Future<void> _toggleWatched(BuildContext context, WidgetRef ref) {
+    final marks = ref.read(marksProvider.notifier);
+    return _toggle(
+      context,
+      () => marks.setWatched(title.id, title.type, !title.watched),
+    );
+  }
+
+  Future<void> _toggleNotInterested(BuildContext context, WidgetRef ref) {
+    final marks = ref.read(marksProvider.notifier);
+    return _toggle(
+      context,
+      () => marks.setNotInterested(title.id, title.type, !title.notInterested),
+    );
+  }
+
+  Future<void> _setRating(BuildContext context, WidgetRef ref, int? value) {
+    final marks = ref.read(marksProvider.notifier);
+    return runMark(context, () => marks.setRating(title.id, title.type, value));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final marks = ref.read(marksProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -74,11 +59,7 @@ class DetailActions extends ConsumerWidget {
                   buttonKey: const ValueKey('detail-watched'),
                   label: title.watched ? 'Watched' : 'Mark watched',
                   on: title.watched,
-                  onPressed: () => _toggle(
-                    context,
-                    () =>
-                        marks.setWatched(title.id, title.type, !title.watched),
-                  ),
+                  onPressed: () => _toggleWatched(context, ref),
                 ),
               ),
               const SizedBox(width: AppSpace.s12),
@@ -87,14 +68,7 @@ class DetailActions extends ConsumerWidget {
                   buttonKey: const ValueKey('detail-pass'),
                   label: 'Not interested',
                   on: title.notInterested,
-                  onPressed: () => _toggle(
-                    context,
-                    () => marks.setNotInterested(
-                      title.id,
-                      title.type,
-                      !title.notInterested,
-                    ),
-                  ),
+                  onPressed: () => _toggleNotInterested(context, ref),
                 ),
               ),
             ],
@@ -105,23 +79,24 @@ class DetailActions extends ConsumerWidget {
         const SizedBox(height: AppSpace.s4),
         // The glyph is inset inside its 48 pt target; pull it to the margin.
         Transform.translate(
-          offset: const Offset(-12, 0),
+          offset: const Offset(-AppSpace.s12, 0),
           child: StarRating(
             rating: title.rating,
-            onChanged: (value) => runMark(
-              context,
-              () => marks.setRating(title.id, title.type, value),
-            ),
+            onChanged: (value) => _setRating(context, ref, value),
           ),
         ),
-        if (title.rating != null || title.review != null) ...[
-          const SizedBox(height: AppSpace.s12),
-          ReviewCard(
-            rating: title.rating,
-            review: title.review,
-            onTap: () => _review(context, ref),
-          ),
-        ],
+        SizeFade(
+          child: title.rating != null || title.review != null
+              ? Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.s12),
+                  child: ReviewCard(
+                    rating: title.rating,
+                    review: title.review,
+                    onTap: () => rateTitle(context, ref, title),
+                  ),
+                )
+              : null,
+        ),
       ],
     );
   }

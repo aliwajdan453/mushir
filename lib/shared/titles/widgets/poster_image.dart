@@ -37,26 +37,26 @@ class PosterImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = imageUrl(path, size);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final content = url == null
+        ? _DimmedPlaceholder(title: title, opacity: opacity)
+        : CachedNetworkImage(
+            imageUrl: url,
+            cacheManager: posterCache,
+            fit: fit,
+            color: opacity < 1 ? Color.fromRGBO(255, 255, 255, opacity) : null,
+            colorBlendMode: opacity < 1 ? BlendMode.modulate : null,
+            width: double.infinity,
+            height: double.infinity,
+            memCacheWidth: (cacheWidth * dpr).round(),
+            fadeInDuration: AppMotion.of(context, AppMotion.quick),
+            fadeOutDuration: Duration.zero,
+            placeholder: (_, _) => const Shimmer(),
+            errorWidget: (_, _, _) => PosterPlaceholder(title: title),
+          );
+    if (radius == 0) return content;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: url == null
-          ? _DimmedPlaceholder(title: title, opacity: opacity)
-          : CachedNetworkImage(
-              imageUrl: url,
-              cacheManager: posterCache,
-              fit: fit,
-              color: opacity < 1
-                  ? Color.fromRGBO(255, 255, 255, opacity)
-                  : null,
-              colorBlendMode: opacity < 1 ? BlendMode.modulate : null,
-              width: double.infinity,
-              height: double.infinity,
-              memCacheWidth: (cacheWidth * dpr).round(),
-              fadeInDuration: AppMotion.of(context, AppMotion.quick),
-              fadeOutDuration: Duration.zero,
-              placeholder: (_, _) => const Shimmer(),
-              errorWidget: (_, _, _) => PosterPlaceholder(title: title),
-            ),
+      child: content,
     );
   }
 }

@@ -8,14 +8,18 @@ import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/widgets/poster_hero.dart';
 import '../../../shared/titles/widgets/poster_image.dart';
 
-/// One card of the swipe deck; built once per title and width.
+/// One card of the swipe deck; built once per title and decode width.
 class DeckCard extends StatelessWidget {
-  DeckCard({super.key, required this.title, required this.width, this.heroTag})
-    : meta = _metaOf(title);
+  DeckCard({
+    super.key,
+    required this.title,
+    required this.decodeWidth,
+    required this.heroTag,
+  }) : meta = _metaOf(title);
 
   final TitleView title;
-  final double width;
-  final Object? heroTag;
+  final double decodeWidth;
+  final Object heroTag;
   final String meta;
 
   static String _metaOf(TitleView title) => [
@@ -26,21 +30,18 @@ class DeckCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget poster = PosterImage(
-      path: title.posterPath,
-      title: title.title,
-      size: PosterSize.w500,
-      cacheWidth: width,
-      radius: 0,
+    final poster = PosterHero(
+      tag: heroTag,
+      radius: AppRadius.deck,
+      keepInPlace: true,
+      child: PosterImage(
+        path: title.posterPath,
+        title: title.title,
+        size: PosterSize.w500,
+        cacheWidth: decodeWidth,
+        radius: 0,
+      ),
     );
-    if (heroTag != null) {
-      poster = PosterHero(
-        tag: heroTag!,
-        radius: AppRadius.deck,
-        keepInPlace: true,
-        child: poster,
-      );
-    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -54,56 +55,52 @@ class DeckCard extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.deck),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            poster,
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.deckCaptionScrimStart,
-                    AppColors.deckCaptionScrimEnd,
-                  ],
-                  stops: [0.6, 1],
-                ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          poster,
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.deck)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.deckCaptionScrimStart,
+                  AppColors.deckCaptionScrimEnd,
+                ],
+                stops: [0.6, 1],
               ),
             ),
-            Positioned(
-              left: AppSpace.s20,
-              right: AppSpace.s20,
-              bottom: AppSpace.s20,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+          ),
+          Positioned(
+            left: AppSpace.s20,
+            right: AppSpace.s20,
+            bottom: AppSpace.s20,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title.copyWith(color: AppColors.onDark),
+                  ),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.s4),
                     Text(
-                      title.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.title.copyWith(color: AppColors.onDark),
+                      meta,
+                      style: AppText.callout.copyWith(color: AppColors.onDark),
                     ),
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.s4),
-                      Text(
-                        meta,
-                        style: AppText.callout.copyWith(
-                          color: AppColors.onDark,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

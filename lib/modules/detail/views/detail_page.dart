@@ -61,9 +61,10 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     super.dispose();
   }
 
-  double _backdropHeight() =>
-      MediaQuery.sizeOf(context).width * 9 / 16 +
-      MediaQuery.paddingOf(context).top;
+  double _backdropHeight() => DetailHeader.backdropHeight(
+    MediaQuery.sizeOf(context).width,
+    MediaQuery.paddingOf(context).top,
+  );
 
   double _revealOffset() {
     final barHeight =
@@ -76,7 +77,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
   // Hero flights are collected right after a pop, so the poster flag must be current.
   void _syncScroll() {
     final offset = _scroll.hasClients ? _scroll.offset : 0.0;
-    _overArtwork.value = offset <= _backdropHeight() - 24;
+    _overArtwork.value = offset <= _backdropHeight() - AppSpace.s24;
     _posterVisible.value = offset < _posterBottom();
   }
 

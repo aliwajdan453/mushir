@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design_system/components/app_sheet.dart';
 import '../../../core/design_system/components/app_text_area.dart';
 import '../../../core/design_system/components/primary_button.dart';
+import '../../../core/design_system/components/size_fade.dart';
 import '../../../core/design_system/components/star_rating.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
@@ -74,6 +75,9 @@ class _RatingSheetState extends State<_RatingSheet> {
     ));
   }
 
+  bool _showsReview(bool hadMarks) =>
+      hadMarks || _rating != null || _text.text.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final hadMarks =
@@ -111,16 +115,13 @@ class _RatingSheetState extends State<_RatingSheet> {
             ),
             ListenableBuilder(
               listenable: _text,
-              builder: (context, _) {
-                final show =
-                    hadMarks || _rating != null || _text.text.trim().isNotEmpty;
-                if (!show) return const SizedBox.shrink();
-                return _ReviewSection(
-                  prompt: '${reviewPrompt(_rating)} (optional)',
-                  controller: _text,
-                  onSave: _save,
-                );
-              },
+              builder: (context, section) =>
+                  SizeFade(child: _showsReview(hadMarks) ? section : null),
+              child: _ReviewSection(
+                prompt: '${reviewPrompt(_rating)} (optional)',
+                controller: _text,
+                onSave: _save,
+              ),
             ),
           ],
         ),

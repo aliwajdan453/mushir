@@ -5,7 +5,7 @@ import '../../../core/design_system/components/app_circle_button.dart';
 import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/view_models/marks.dart';
-import 'detail_actions.dart';
+import '../../../shared/titles/widgets/mark_actions.dart';
 
 /// Watchlist toggle for the top bar; off once the title is watched.
 class DetailWatchlistButton extends ConsumerWidget {

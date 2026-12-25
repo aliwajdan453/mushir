@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/app_message.dart';
 import '../../../core/design_system/components/app_spinner.dart';
 import '../../../core/design_system/components/app_top_bar.dart';
+import '../../../core/design_system/components/delayed_reveal.dart';
 import '../../../core/design_system/components/empty_state.dart';
 import '../../../core/design_system/components/segmented_tabs.dart';
 import '../../../core/design_system/foundations/app_icons.dart';
@@ -14,7 +13,7 @@ import '../../../core/router/app_navigator.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/navigation/open_title.dart';
 import '../../../shared/titles/view_models/marks.dart';
-import '../../../shared/titles/widgets/rating_sheet.dart';
+import '../../../shared/titles/widgets/mark_actions.dart';
 import '../view_models/deck.dart';
 import '../widgets/swipe_deck.dart';
 
@@ -53,28 +52,6 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
     }
   }
 
-  Future<void> _rate(TitleView title) async {
-    final picked = await showRatingSheet(
-      context,
-      title: title.title,
-      rating: title.rating,
-      review: title.review,
-    );
-    if (picked == null || !mounted) return;
-    try {
-      await ref
-          .read(marksProvider.notifier)
-          .rateAndReview(
-            title.id,
-            title.type,
-            rating: picked.rating,
-            review: picked.review,
-          );
-    } catch (_) {
-      if (mounted) showAppMessage(context, 'Could not save that. Try again.');
-    }
-  }
-
   void _open(TitleView title) {
     ref
         .read(appNavigatorProvider)
@@ -106,35 +83,17 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
         Expanded(
           child: Padding(
             padding: EdgeInsets.only(bottom: inset),
-            child: titles == null
-                ? deck.hasError
-                      ? EmptyState(
-                          icon: AppIcons.error,
-                          title: 'Could not load titles',
-                          message: 'Something went wrong on this phone.',
-                          actionLabel: 'Retry',
-                          onAction: _retry,
-                        )
-                      : const _DelayedSpinner()
-                : titles.isEmpty
-                ? EmptyState(
-                    icon: AppIcons.empty,
-                    title: 'You have seen everything here',
-                    message:
-                        'There are no more suggestions in this deck for now.',
-                    actionLabel: widget.onOpenLibrary == null
-                        ? null
-                        : 'Open library',
-                    onAction: widget.onOpenLibrary,
-                  )
-                : SwipeDeck(
-                    titles: titles,
-                    onWatched: (t) => _mark(t, _Mark.watched),
-                    onNotInterested: (t) => _mark(t, _Mark.notInterested),
-                    onWatchlist: (t) => _mark(t, _Mark.watchlist),
-                    onRate: _rate,
-                    onOpen: _open,
-                  ),
+            child: _DeckArea(
+              titles: titles,
+              hasError: deck.hasError,
+              onRetry: _retry,
+              onOpenLibrary: widget.onOpenLibrary,
+              onWatched: (t) => _mark(t, _Mark.watched),
+              onNotInterested: (t) => _mark(t, _Mark.notInterested),
+              onWatchlist: (t) => _mark(t, _Mark.watchlist),
+              onRate: (t) => rateTitle(context, ref, t),
+              onOpen: _open,
+            ),
           ),
         ),
       ],
@@ -171,35 +130,63 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Blank at first so a quick load never flashes a spinner.
-class _DelayedSpinner extends StatefulWidget {
-  const _DelayedSpinner();
+class _DeckArea extends StatelessWidget {
+  const _DeckArea({
+    required this.titles,
+    required this.hasError,
+    required this.onRetry,
+    required this.onOpenLibrary,
+    required this.onWatched,
+    required this.onNotInterested,
+    required this.onWatchlist,
+    required this.onRate,
+    required this.onOpen,
+  });
+
+  final List<TitleView>? titles;
+  final bool hasError;
+  final VoidCallback onRetry;
+  final VoidCallback? onOpenLibrary;
+  final TitleAction onWatched;
+  final TitleAction onNotInterested;
+  final TitleAction onWatchlist;
+  final ValueChanged<TitleView> onRate;
+  final ValueChanged<TitleView> onOpen;
 
   @override
-  State<_DelayedSpinner> createState() => _DelayedSpinnerState();
-}
-
-class _DelayedSpinnerState extends State<_DelayedSpinner> {
-  late final Timer _timer;
-  bool _visible = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer(AppMotion.installReveal, _show);
+  Widget build(BuildContext context) {
+    final shown = titles;
+    if (shown == null) {
+      if (hasError) {
+        return EmptyState(
+          icon: AppIcons.error,
+          title: 'Could not load titles',
+          message: 'Something went wrong on this phone.',
+          actionLabel: 'Retry',
+          onAction: onRetry,
+        );
+      }
+      return const DelayedReveal(
+        delay: AppMotion.installReveal,
+        child: Center(child: AppSpinner()),
+      );
+    }
+    if (shown.isEmpty) {
+      return EmptyState(
+        icon: AppIcons.empty,
+        title: 'You have seen everything here',
+        message: 'There are no more suggestions in this deck for now.',
+        actionLabel: onOpenLibrary == null ? null : 'Open library',
+        onAction: onOpenLibrary,
+      );
+    }
+    return SwipeDeck(
+      titles: shown,
+      onWatched: onWatched,
+      onNotInterested: onNotInterested,
+      onWatchlist: onWatchlist,
+      onRate: onRate,
+      onOpen: onOpen,
+    );
   }
-
-  void _show() {
-    if (mounted) setState(() => _visible = true);
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      _visible ? const Center(child: AppSpinner()) : const SizedBox.shrink();
 }

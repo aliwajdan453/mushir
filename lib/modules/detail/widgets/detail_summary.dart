@@ -20,6 +20,8 @@ class DetailSummary extends StatefulWidget {
 class _DetailSummaryState extends State<DetailSummary> {
   bool _expanded = false;
 
+  void _toggle() => setState(() => _expanded = !_expanded);
+
   @override
   Widget build(BuildContext context) {
     final t = widget.title;
@@ -30,7 +32,7 @@ class _DetailSummaryState extends State<DetailSummary> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (t.genreIds.isNotEmpty) ...[
+        if (t.genreIds.isNotEmpty)
           Wrap(
             spacing: AppSpace.s8,
             runSpacing: AppSpace.s8,
@@ -38,7 +40,6 @@ class _DetailSummaryState extends State<DetailSummary> {
               for (final id in t.genreIds) _GenreChip(label: genreLabel(id)),
             ],
           ),
-        ],
         if (tagline != null && tagline.isNotEmpty) ...[
           const SizedBox(height: AppSpace.s16),
           Text(
@@ -72,7 +73,7 @@ class _DetailSummaryState extends State<DetailSummary> {
                 child: AppTextButton(
                   key: const ValueKey('overview-toggle'),
                   label: _expanded ? 'Less' : 'More',
-                  onPressed: () => setState(() => _expanded = !_expanded),
+                  onPressed: _toggle,
                 ),
               ),
             ),

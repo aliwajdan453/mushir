@@ -53,6 +53,11 @@ class FilterPill extends PlatformWidget {
     );
   }
 
+  void _select(bool _) {
+    if (!selected) HapticFeedback.selectionClick();
+    onTap();
+  }
+
   @override
   Widget buildMaterial(BuildContext context) {
     return FilterChip(
@@ -64,10 +69,7 @@ class FilterPill extends PlatformWidget {
       backgroundColor: AppColors.surface,
       side: BorderSide.none,
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      onSelected: (_) {
-        if (!selected) HapticFeedback.selectionClick();
-        onTap();
-      },
+      onSelected: _select,
     );
   }
 }

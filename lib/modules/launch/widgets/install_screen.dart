@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/delayed_reveal.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
-import 'delayed_reveal.dart';
 import 'launch_mark.dart';
 
 class InstallScreen extends StatelessWidget {

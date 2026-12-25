@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +20,7 @@ import '../../../shared/onboarding/view_models/onboarding.dart';
 import '../../../shared/titles/models/browse_query.dart';
 import '../../../shared/titles/view_models/browse.dart';
 import '../../../shared/titles/widgets/poster_grid.dart';
+import '../../../shared/titles/widgets/sliver_centered_state.dart';
 import '../models/pick_lists.dart';
 import '../models/pick_selection.dart';
 import '../providers/onboarding_picks_provider.dart';
@@ -82,6 +86,7 @@ class _PickerPageState extends ConsumerState<PickerPage> {
     _saving.value = true;
     try {
       await action();
+      unawaited(HapticFeedback.successNotification());
     } catch (_) {
       if (mounted) {
         showAppMessage(context, 'Could not save your picks. Please try again.');
@@ -194,29 +199,23 @@ class _Results extends StatelessWidget {
   Widget build(BuildContext context) {
     final lists = shown;
     if (lists == null && failed) {
-      return SliverFillRemaining(
-        hasScrollBody: false,
-        child: _AboveBar(
-          child: EmptyState(
-            icon: AppIcons.offline,
-            title: 'Could not load titles',
-            message: 'Something went wrong on this phone.',
-            actionLabel: 'Retry',
-            onAction: onRetry,
-          ),
+      return SliverCenteredState(
+        child: EmptyState(
+          icon: AppIcons.offline,
+          title: 'Could not load titles',
+          message: 'Something went wrong on this phone.',
+          actionLabel: 'Retry',
+          onAction: onRetry,
         ),
       );
     }
     if (lists == null) return const PosterGridSkeleton();
     if (lists.isEmpty) {
-      return SliverFillRemaining(
-        hasScrollBody: false,
-        child: _AboveBar(
-          child: EmptyState(
-            icon: AppIcons.noResults,
-            title: 'No results',
-            message: 'Nothing matches "$query". Try another title.',
-          ),
+      return SliverCenteredState(
+        child: EmptyState(
+          icon: AppIcons.noResults,
+          title: 'No results',
+          message: 'Nothing matches "$query". Try another title.',
         ),
       );
     }
@@ -308,18 +307,5 @@ class _Controls extends StatelessWidget {
         ),
       ],
     ),
-  );
-}
-
-/// Keeps a centred state clear of the selection bar.
-class _AboveBar extends StatelessWidget {
-  const _AboveBar({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-    child: child,
   );
 }

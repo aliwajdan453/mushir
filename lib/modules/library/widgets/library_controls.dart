@@ -14,7 +14,6 @@ const _statusLabels = <LibraryFilter, String>{
 };
 
 /// The pinned part of Library: type segments and the status chips.
-/// Watchlist and favorites belong to My List and have no chip here.
 class LibraryControls extends StatelessWidget {
   const LibraryControls({
     super.key,

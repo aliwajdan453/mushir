@@ -25,20 +25,20 @@ class PosterTile extends StatelessWidget {
   final VoidCallback onTap;
   final Object heroTag;
 
+  String? get _status {
+    if (title.rating != null) return 'rated ${title.rating} of 5';
+    if (title.watched) return 'watched';
+    if (title.notInterested) return 'not interested';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final status = title.rating != null
-        ? 'rated ${title.rating} of 5'
-        : title.watched
-        ? 'watched'
-        : title.notInterested
-        ? 'not interested'
-        : null;
     return Pressable(
       semanticLabel: titleSemantics(
         title.title,
         yearLabel(title.releaseDate, title.year),
-        status: status,
+        status: _status,
       ),
       onTap: onTap,
       inkRadius: const BorderRadius.all(Radius.circular(AppRadius.poster)),

@@ -33,6 +33,10 @@ class SegmentedTabs<T extends Object> extends PlatformWidget {
     onChanged(value);
   }
 
+  void _changeNullable(T? value) {
+    if (value != null) _change(value);
+  }
+
   @override
   Widget buildCupertino(BuildContext context) {
     return SizedBox(
@@ -41,9 +45,7 @@ class SegmentedTabs<T extends Object> extends PlatformWidget {
         groupValue: selected,
         backgroundColor: AppColors.fill,
         thumbColor: AppColors.surface,
-        onValueChanged: (value) {
-          if (value != null) _change(value);
-        },
+        onValueChanged: _changeNullable,
         children: {
           for (final option in options)
             option.value: _SegmentLabel(

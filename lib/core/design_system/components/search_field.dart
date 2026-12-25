@@ -19,11 +19,7 @@ class SearchField extends PlatformWidget {
   final ValueChanged<String> onChanged;
   final String hint;
 
-  static const _hintStyle = TextStyle(
-    fontFamily: 'PlusJakartaSans',
-    fontSize: 16,
-    height: 1.45,
-    letterSpacing: -0.1,
+  static final _hintStyle = AppText.body.copyWith(
     color: AppColors.textSecondary,
   );
 

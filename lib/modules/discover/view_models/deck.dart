@@ -49,17 +49,7 @@ class Deck extends _$Deck {
         // Undo: the card comes back on top.
         final card = _recent.remove(mark.id);
         if (card != null && !current.any((t) => t.id == mark.id)) {
-          state = AsyncData([
-            card.copyWith(
-              watched: mark.watched,
-              rating: mark.rating,
-              notInterested: mark.notInterested,
-              favorite: mark.favorite,
-              watchlisted: mark.watchlisted,
-              review: mark.review,
-            ),
-            ...current,
-          ]);
+          state = AsyncData([card.withMark(mark), ...current]);
         }
       }
     }

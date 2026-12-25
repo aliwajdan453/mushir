@@ -38,29 +38,31 @@ class AppGate extends ConsumerWidget {
         message: 'Check that there is free space on this phone, then retry.',
         onRetry: () => ref.invalidate(catalogInstallProvider),
       );
-    } else if (!installed) {
+    }
+    if (!installed) {
       return InstallScreen(
         key: const ValueKey('launch'),
         progress: install.value?.progress,
         showProgress: true,
       );
-    } else if (onboarding.value == null) {
-      return onboarding.hasError
-          ? ErrorScreen(
-              key: const ValueKey('onboarding-error'),
-              title: 'Something went wrong',
-              message: 'Your library could not be opened.',
-              onRetry: () => ref.invalidate(onboardingProvider),
-            )
-          : const InstallScreen(
-              key: ValueKey('launch'),
-              progress: null,
-              showProgress: false,
-            );
-    } else if (onboarding.value!) {
-      return const HomeShell(key: ValueKey('home'));
-    } else {
-      return const OnboardingPage(key: ValueKey('onboarding'));
     }
+    final ready = onboarding.value;
+    if (ready == null) {
+      if (onboarding.hasError) {
+        return ErrorScreen(
+          key: const ValueKey('onboarding-error'),
+          title: 'Something went wrong',
+          message: 'Your library could not be opened.',
+          onRetry: () => ref.invalidate(onboardingProvider),
+        );
+      }
+      return const InstallScreen(
+        key: ValueKey('launch'),
+        progress: null,
+        showProgress: false,
+      );
+    }
+    if (ready) return const HomeShell(key: ValueKey('home'));
+    return const OnboardingPage(key: ValueKey('onboarding'));
   }
 }

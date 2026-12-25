@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/foundations/app_motion.dart';
+import '../foundations/app_motion.dart';
 
 /// Shows nothing for [delay], then fades [child] in.
 class DelayedReveal extends StatefulWidget {

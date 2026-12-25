@@ -66,3 +66,14 @@ abstract class TitleMark with _$TitleMark {
     String? review,
   }) = _TitleMark;
 }
+
+extension MarkedTitle on TitleView {
+  TitleView withMark(TitleMark mark) => copyWith(
+    watched: mark.watched,
+    rating: mark.rating,
+    notInterested: mark.notInterested,
+    favorite: mark.favorite,
+    watchlisted: mark.watchlisted,
+    review: mark.review,
+  );
+}

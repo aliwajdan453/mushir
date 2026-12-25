@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../router/overlay_navigation.dart';
@@ -7,9 +10,10 @@ import '../foundations/platform_widget.dart';
 
 var _alertOpen = false;
 
-/// Snackbar on Android; one native alert at a time on iOS.
+/// Reports a failure: snackbar on Android, one native alert at a time on iOS.
 void showAppMessage(BuildContext context, String message) {
   if (!context.isCupertino) {
+    unawaited(HapticFeedback.errorNotification());
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -23,6 +27,7 @@ void showAppMessage(BuildContext context, String message) {
   }
   if (_alertOpen) return;
   _alertOpen = true;
+  unawaited(HapticFeedback.errorNotification());
   showCupertinoDialog<void>(
     context: context,
     builder: (_) => _MessageAlert(message: message),

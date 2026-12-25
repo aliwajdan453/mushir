@@ -7,6 +7,7 @@ import '../modules/discover/views/discover_page.dart';
 import '../modules/library/views/library_page.dart';
 import '../modules/my_list/views/my_list_page.dart';
 
+const _discoverIndex = 0;
 const _libraryIndex = 1;
 const _myListIndex = 2;
 
@@ -38,7 +39,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final _libraryScroll = ScrollController();
   final _myListScroll = ScrollController();
-  int _index = 0;
+  int _index = _discoverIndex;
 
   @override
   void dispose() {
@@ -74,6 +75,7 @@ class _HomeShellState extends State<HomeShell> {
     // The Scaffold's status bar tap scrolls the visible scrollable tab only.
     final scaffold = Scaffold(
       extendBody: true,
+      resizeToAvoidBottomInset: _index != _discoverIndex,
       body: IndexedStack(
         index: _index,
         children: [

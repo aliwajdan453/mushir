@@ -48,10 +48,9 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
   bool _committing = false;
   Offset _origin = Offset.zero;
   Offset _grab = Offset.zero;
-  double _cardWidth = 280;
+  double _decodeWidth = 280;
   final List<DragSample> _samples = [];
-  // Cards are built once per title and width; keys keep the poster alive when
-  // the next card becomes the top one.
+  // Built once per title; the keys keep a poster alive when its card moves to the top.
   final Map<String, DeckCard> _cards = {};
   final Map<String, GlobalKey> _keys = {};
 
@@ -103,7 +102,7 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
   void _preload() {
     if (!mounted) return;
     for (final t in widget.titles.skip(1).take(3)) {
-      precachePoster(context, t.posterPath, _cardWidth);
+      precachePoster(context, t.posterPath, _decodeWidth);
     }
   }
 
@@ -134,8 +133,10 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     final width = MediaQuery.sizeOf(context).width;
     final threshold = width * 0.26;
     if (projected > threshold || _dx > width * 0.34) {
+      unawaited(HapticFeedback.mediumImpact());
       _commit(1, velocity);
     } else if (projected < -threshold || _dx < -width * 0.34) {
+      unawaited(HapticFeedback.mediumImpact());
       _commit(-1, velocity);
     } else {
       _settle(velocity);
@@ -162,16 +163,16 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     final exitY = (_dy + velocity.dy * 0.12).clamp(-120.0, 120.0);
     final flick = velocity.dx.abs() > 500;
     return Future.wait([
-      _spring(_x, _dx, exitX, velocity.dx, bounce: flick, response: 0.28),
-      _spring(_y, _dy, exitY, velocity.dy * 0.4, bounce: false, response: 0.28),
+      _spring(_x, flick ? AppSprings.flick : _exit, exitX, velocity.dx),
+      _spring(_y, _exit, exitY, velocity.dy * 0.4),
     ]);
   }
 
   Future<void> _exitUp() {
     final height = MediaQuery.sizeOf(context).height;
     return Future.wait([
-      _spring(_x, _dx, 0, 0, bounce: false, response: 0.28),
-      _spring(_y, _dy, -height * 1.2, -1100, bounce: false, response: 0.28),
+      _spring(_x, _exit, 0, 0),
+      _spring(_y, _exit, -height * 1.2, -1100),
     ]);
   }
 
@@ -179,7 +180,6 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     final title = _top;
     if (title == null) return;
     _committing = true;
-    unawaited(HapticFeedback.mediumImpact());
     if (!MediaQuery.disableAnimationsOf(context)) await exit();
     if (!mounted) return;
     await _finish(action, title);
@@ -187,8 +187,8 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
 
   Future<void> _settle(Offset velocity) {
     return Future.wait([
-      _spring(_x, _dx, 0, velocity.dx, bounce: false, response: 0.34),
-      _spring(_y, _dy, 0, velocity.dy * 0.42, bounce: false, response: 0.34),
+      _spring(_x, AppSprings.settle, 0, velocity.dx),
+      _spring(_y, AppSprings.settle, 0, velocity.dy * 0.42),
     ]);
   }
 
@@ -207,17 +207,17 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     }
   }
 
+  static final _exit = AppSprings.spring(response: 0.28);
+
   Future<void> _spring(
     AnimationController controller,
-    double from,
+    SpringDescription spring,
     double target,
-    double velocity, {
-    required bool bounce,
-    required double response,
-  }) {
+    double velocity,
+  ) {
     final simulation = SpringSimulation(
-      AppSprings.spring(response: response, damping: bounce ? 0.82 : 1),
-      from,
+      spring,
+      controller.value,
       target,
       velocity,
     );
@@ -239,18 +239,18 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     _commitUp();
   }
 
-  DeckCard _cardFor(TitleView title, double width) {
+  DeckCard _cardFor(TitleView title) {
     final key = _keyOf(title);
     final cached = _cards[key];
     if (cached != null &&
-        cached.width == width &&
+        cached.decodeWidth == _decodeWidth &&
         identical(cached.title, title)) {
       return cached;
     }
     return _cards[key] = DeckCard(
       key: _keys.putIfAbsent(key, GlobalKey.new),
       title: title,
-      width: width,
+      decodeWidth: _decodeWidth,
       heroTag: 'discover-$key',
     );
   }
@@ -264,12 +264,11 @@ class _SwipeDeckState extends State<SwipeDeck> with TickerProviderStateMixin {
     final top = _top;
     if (top == null) return const SizedBox.shrink();
     final next = widget.titles.length > 1 ? widget.titles[1] : null;
-    final maxW = box.maxWidth - 2 * AppSpace.page;
+    _decodeWidth = box.maxWidth - 2 * AppSpace.page;
     final maxH = box.maxHeight - 2 * AppSpace.s8;
-    final cardW = math.min(maxW, maxH * 2 / 3);
-    _cardWidth = cardW;
-    final topCard = _cardFor(top, cardW);
-    final nextCard = next == null ? null : _cardFor(next, cardW);
+    final cardW = math.min(_decodeWidth, maxH * 2 / 3);
+    final topCard = _cardFor(top);
+    final nextCard = next == null ? null : _cardFor(next);
     _forgetOthers({_keyOf(top), ?(next == null ? null : _keyOf(next))});
     final screen = MediaQuery.sizeOf(context);
     return Center(

@@ -1,9 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoRouteTransitionMixin;
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_motion.dart';
+import '../foundations/platform_widget.dart';
 
 /// A page that fades in and out while the page below stays still.
 class PosterPage<T> extends Page<T> {
@@ -63,7 +63,7 @@ class _PosterRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (defaultTargetPlatform != TargetPlatform.iOS) {
+    if (!context.isCupertino) {
       return FadeTransition(opacity: _fade(animation), child: child);
     }
     // One tree shape for both modes, or the swipe detector loses its state.
