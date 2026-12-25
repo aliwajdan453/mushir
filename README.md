@@ -3,7 +3,7 @@
 Mushir is an offline Flutter app for Android and iPhone. It ships a movie and TV
 catalog on the device, lets you mark what you have seen, and suggests what to
 watch next from that history. Repository:
-https://github.com/aliwajdan453/movies_suggesitions_app
+https://github.com/aliwajdan453/mushir
 
 There is no backend, no account and no analytics. The only network use is
 loading poster images from `image.tmdb.org`.
@@ -40,8 +40,8 @@ Requirements: Flutter 3.50.1 or newer on the stable channel, Xcode for iOS,
 Android Studio for Android, and Python 3 for the catalog tool.
 
 ```bash
-git clone https://github.com/aliwajdan453/movies_suggesitions_app.git
-cd movies_suggesitions_app
+git clone https://github.com/aliwajdan453/mushir.git
+cd mushir
 bash tool/setup.sh        # flutter pub get + build_runner
 ```
 
