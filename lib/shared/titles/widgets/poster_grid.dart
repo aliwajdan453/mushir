@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design_system/foundations/app_colors.dart';
+import '../../../core/design_system/components/shimmer.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 
 const posterGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
@@ -24,11 +24,9 @@ class PosterGridSkeleton extends StatelessWidget {
       sliver: SliverGrid.builder(
         gridDelegate: posterGridDelegate,
         itemCount: 9,
-        itemBuilder: (_, _) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.fill,
-            borderRadius: BorderRadius.circular(AppRadius.poster),
-          ),
+        itemBuilder: (_, _) => ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.poster),
+          child: const Shimmer(),
         ),
       ),
     );

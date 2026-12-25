@@ -2,21 +2,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
-import '../../../shared/titles/models/title_view.dart';
-import '../../../shared/titles/widgets/poster_grid.dart';
+import '../models/title_view.dart';
+import 'poster_grid.dart';
 import 'poster_tile.dart';
 
-class LibraryGrid extends StatelessWidget {
-  const LibraryGrid({
+class TitleGrid extends StatelessWidget {
+  const TitleGrid({
     super.key,
     required this.titles,
     required this.hasMore,
     required this.onOpen,
+    required this.heroPrefix,
   });
 
   final List<TitleView> titles;
   final bool hasMore;
   final ValueChanged<TitleView> onOpen;
+  final String heroPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +41,7 @@ class LibraryGrid extends StatelessWidget {
                 key: ValueKey('tile-${title.type}-${title.id}'),
                 title: title,
                 cacheWidth: cell,
-                heroTag: 'library-${title.type}-${title.id}',
+                heroTag: '$heroPrefix-${title.type}-${title.id}',
                 onTap: () => onOpen(title),
               );
             },

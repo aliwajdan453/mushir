@@ -46,13 +46,19 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
     final picked = await showRatingSheet(
       context,
       title: title.title,
-      current: title.rating,
+      rating: title.rating,
+      review: title.review,
     );
     if (picked == null || !mounted) return;
     try {
       await ref
           .read(marksProvider.notifier)
-          .setRating(title.id, title.type, picked == 0 ? null : picked);
+          .rateAndReview(
+            title.id,
+            title.type,
+            rating: picked.rating,
+            review: picked.review,
+          );
     } catch (_) {
       if (mounted) showAppSnack(context, 'Could not save that. Try again.');
     }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:movies_app/modules/onboarding/widgets/pick_tile.dart';
+import 'package:movies_app/shared/titles/models/title_view.dart';
 
 import '../../support/fakes.dart';
 
@@ -13,11 +14,19 @@ void main() {
   ];
   final zodiac = fakeTitle(999, name: 'Zodiac');
 
-  Widget app() => testApp(
+  Widget app({Map<String, List<TitleView>>? recent}) => testApp(
     onboarded: false,
     picks: {'movie': movies, 'tv': shows},
+    recent: recent,
     browse: (q) => page(q.query.startsWith('zod') ? [zodiac] : []),
   );
+
+  Future<void> start(WidgetTester tester, Widget widget) async {
+    await tester.pumpWidget(widget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-start')));
+    await tester.pumpAndSettle();
+  }
 
   bool selected(WidgetTester tester, String key) =>
       tester.widget<PickTile>(find.byKey(ValueKey(key))).selected;
@@ -37,8 +46,7 @@ void main() {
     'selection persists across tabs and search, Continue gates at 3',
     (tester) async {
       useSurface(tester);
-      await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
+      await start(tester, app());
 
       expect(find.text('Pick 3 more to continue'), findsOneWidget);
       expect(continueEnabled(tester), isFalse);
@@ -96,8 +104,7 @@ void main() {
 
   testWidgets('save failure shows a friendly message', (tester) async {
     useSurface(tester);
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
+    await start(tester, app());
     for (final id in [1, 2, 3]) {
       await tester.tap(find.byKey(ValueKey('pick-movie-$id')));
     }
@@ -114,8 +121,7 @@ void main() {
     tester,
   ) async {
     useSurface(tester, textScale: 2);
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
+    await start(tester, app());
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('pick-movie-1')),
       200,
@@ -126,5 +132,79 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pick-movie-1')));
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('intro comes first and Get started opens the picker', (
+    tester,
+  ) async {
+    useSurface(tester);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to Mushir'), findsOneWidget);
+    expect(find.text('Which ones did you like?'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('onboarding-start')));
+    await tester.pumpAndSettle();
+    expect(find.text('Which ones did you like?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-skip')), findsOneWidget);
+  });
+
+  testWidgets('intro button stays reachable at text scale 2.0', (tester) async {
+    useSurface(tester, textScale: 2);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    final button = find.byKey(const ValueKey('onboarding-start'));
+    expect(tester.getBottomLeft(button).dy, lessThanOrEqualTo(667));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Which ones did you like?'), findsOneWidget);
+  });
+
+  testWidgets('both sections show and duplicates appear only under new', (
+    tester,
+  ) async {
+    useSurface(tester);
+    await start(
+      tester,
+      app(
+        recent: {
+          'movie': [movies[0], fakeTitle(50, name: 'Fresh')],
+        },
+      ),
+    );
+    expect(find.text('New releases'), findsOneWidget);
+    expect(find.text('Highly rated'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pick-movie-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pick-movie-50')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pick-movie-50')));
+    await tester.tap(find.byKey(const ValueKey('pick-movie-1')));
+    for (final id in [2, 3]) {
+      final tile = find.byKey(ValueKey('pick-movie-$id'));
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(tile);
+    }
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+    await tester.pumpAndSettle();
+    expect(FakeOnboarding.completedWith, {
+      (id: 50, type: 'movie'),
+      (id: 1, type: 'movie'),
+      (id: 2, type: 'movie'),
+      (id: 3, type: 'movie'),
+    });
+  });
+
+  testWidgets('no recent releases hides the New releases heading', (
+    tester,
+  ) async {
+    useSurface(tester);
+    await start(tester, app());
+    expect(find.text('New releases'), findsNothing);
+    expect(find.text('Highly rated'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pick-movie-1')), findsOneWidget);
   });
 }

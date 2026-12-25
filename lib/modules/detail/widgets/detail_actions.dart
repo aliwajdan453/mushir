@@ -8,6 +8,8 @@ import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/view_models/marks.dart';
+import '../../../shared/titles/widgets/rating_sheet.dart';
+import 'review_card.dart';
 
 class DetailActions extends ConsumerWidget {
   const DetailActions({super.key, required this.title});
@@ -25,6 +27,27 @@ class DetailActions extends ConsumerWidget {
         showAppSnack(context, 'Could not save that. Try again.');
       }
     }
+  }
+
+  Future<void> _review(BuildContext context, WidgetRef ref) async {
+    final result = await showRatingSheet(
+      context,
+      title: title.title,
+      rating: title.rating,
+      review: title.review,
+    );
+    if (result == null || !context.mounted) return;
+    await _run(
+      context,
+      () => ref
+          .read(marksProvider.notifier)
+          .rateAndReview(
+            title.id,
+            title.type,
+            rating: result.rating,
+            review: result.review,
+          ),
+    );
   }
 
   @override
@@ -70,6 +93,63 @@ class DetailActions extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpace.s12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: MergeSemantics(
+                  child: Semantics(
+                    selected: title.watchlisted,
+                    child: PrimaryButton(
+                      key: const ValueKey('detail-watchlist'),
+                      label: 'Watchlist',
+                      icon: title.watchlisted
+                          ? Icons.bookmark_added_rounded
+                          : Icons.bookmark_add_outlined,
+                      filled: title.watchlisted,
+                      onPressed: title.watched
+                          ? null
+                          : () => _run(
+                              context,
+                              () => marks.setWatchlisted(
+                                title.id,
+                                title.type,
+                                !title.watchlisted,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: MergeSemantics(
+                  child: Semantics(
+                    selected: title.favorite,
+                    child: PrimaryButton(
+                      key: const ValueKey('detail-favorite'),
+                      label: 'Favorite',
+                      icon: title.favorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      filled: title.favorite,
+                      onPressed: () => _run(
+                        context,
+                        () => marks.setFavorite(
+                          title.id,
+                          title.type,
+                          !title.favorite,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: AppSpace.s20),
         const Text('Your rating', style: AppText.headline),
         const SizedBox(height: AppSpace.s4),
@@ -84,6 +164,14 @@ class DetailActions extends ConsumerWidget {
             ),
           ),
         ),
+        if (title.rating != null || title.review != null) ...[
+          const SizedBox(height: AppSpace.s12),
+          ReviewCard(
+            rating: title.rating,
+            review: title.review,
+            onTap: () => _review(context, ref),
+          ),
+        ],
       ],
     );
   }

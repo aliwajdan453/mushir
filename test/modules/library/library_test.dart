@@ -66,7 +66,7 @@ void main() {
     expect(find.byKey(const ValueKey('detail-watched')), findsOneWidget);
   });
 
-  testWidgets('redo onboarding returns to the picks screen', (tester) async {
+  testWidgets('redo onboarding returns to the intro', (tester) async {
     useSurface(tester);
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('redo-confirm')));
     await tester.pumpAndSettle();
-    expect(find.text('What have you already watched?'), findsOneWidget);
+    expect(find.text('Welcome to Mushir'), findsOneWidget);
     expect(BrowseSort.values, isNotEmpty);
   });
 

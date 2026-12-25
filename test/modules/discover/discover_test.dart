@@ -97,4 +97,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('rating with a reason logs rateAndReview', (tester) async {
+    useSurface(tester);
+    final marks = FakeMarks();
+    await tester.pumpWidget(testApp(marks: marks));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-rate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('star-2')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('review-field')), 'Dull');
+    await tester.tap(find.byKey(const ValueKey('rating-save')));
+    await tester.pumpAndSettle();
+    expect(marks.log, ['review:movie:1:2:Dull']);
+  });
+
+  testWidgets('dismissing the rating sheet logs nothing', (tester) async {
+    useSurface(tester);
+    final marks = FakeMarks();
+    await tester.pumpWidget(testApp(marks: marks));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('deck-rate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('star-2')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(marks.log, isEmpty);
+  });
 }

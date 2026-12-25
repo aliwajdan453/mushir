@@ -14,9 +14,9 @@ import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/navigation/open_title.dart';
 import '../../../shared/titles/view_models/browse.dart';
 import '../../../shared/titles/widgets/poster_grid.dart';
+import '../../../shared/titles/widgets/title_grid.dart';
 import '../widgets/library_controls.dart';
 import '../widgets/library_empty.dart';
-import '../widgets/library_grid.dart';
 import '../widgets/library_header.dart';
 
 class LibraryPage extends ConsumerStatefulWidget {
@@ -104,7 +104,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Redo onboarding?'),
-        content: const Text('You will pick what you have watched again.'),
+        content: const Text('You will pick titles you like again.'),
         actions: [
           TextButton(
             onPressed: () => context.dismissOverlay(false),
@@ -204,7 +204,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               ),
             )
           else
-            LibraryGrid(
+            TitleGrid(
+              heroPrefix: 'library',
               titles: shown.titles,
               hasMore: shown.hasMore,
               onOpen: _open,

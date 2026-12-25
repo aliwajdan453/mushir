@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,5 +95,89 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('star-4')));
     await tester.pump();
     expect(marks.log, contains('rating:movie:7:4'));
+  });
+
+  Widget withMarks(FakeMarks marks, TitleView title) => testApp(
+    marks: marks,
+    home: const DetailPage(id: 7, type: 'movie', heroTag: 'x'),
+    titleById: titleByIdProvider.overrideWith((ref, arg) => title),
+  );
+
+  testWidgets('watchlist and favorite toggles log', (tester) async {
+    useSurface(tester);
+    final marks = FakeMarks();
+    await tester.pumpWidget(withMarks(marks, fakeTitle(7)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-watchlist')));
+    await tester.tap(find.byKey(const ValueKey('detail-watchlist')));
+    await tester.tap(find.byKey(const ValueKey('detail-favorite')));
+    await tester.pump();
+    expect(marks.log, ['watchlist:movie:7:true', 'favorite:movie:7:true']);
+  });
+
+  testWidgets('watchlist is disabled when watched', (tester) async {
+    useSurface(tester);
+    final marks = FakeMarks();
+    await tester.pumpWidget(withMarks(marks, fakeTitle(7, watched: true)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-watchlist')));
+    await tester.tap(
+      find.byKey(const ValueKey('detail-watchlist')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(marks.log, isEmpty);
+  });
+
+  testWidgets('review card shows text and opens the sheet', (tester) async {
+    useSurface(tester);
+    final marks = FakeMarks();
+    await tester.pumpWidget(
+      withMarks(marks, fakeTitle(7, rating: 2, review: 'Too slow')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-review')));
+    expect(find.text('Too slow'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('detail-review')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('review-field')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('review-field')), 'Dull');
+    await tester.tap(find.byKey(const ValueKey('rating-save')));
+    await tester.pumpAndSettle();
+    expect(marks.log, ['review:movie:7:2:Dull']);
+  });
+
+  testWidgets('review card without text shows the prompt', (tester) async {
+    useSurface(tester);
+    await tester.pumpWidget(withMarks(FakeMarks(), fakeTitle(7, rating: 5)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('detail-review')));
+    expect(find.text('What did you like? (optional)'), findsOneWidget);
+  });
+
+  testWidgets('toggle buttons expose selected state on their own node', (
+    tester,
+  ) async {
+    useSurface(tester);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      withMarks(FakeMarks(), fakeTitle(7, watchlisted: true, favorite: true)),
+    );
+    await tester.pumpAndSettle();
+    for (final entry in {
+      'Watchlist': 'detail-watchlist',
+      'Favorite': 'detail-favorite',
+    }.entries) {
+      final node = tester.getSemantics(
+        find.ancestor(
+          of: find.byKey(ValueKey(entry.value)),
+          matching: find.byType(MergeSemantics),
+        ),
+      );
+      final data = node.getSemanticsData();
+      expect(data.label, contains(entry.key));
+      expect(data.flagsCollection.isSelected, ui.Tristate.isTrue);
+    }
+    handle.dispose();
   });
 }

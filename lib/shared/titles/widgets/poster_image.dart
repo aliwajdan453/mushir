@@ -2,10 +2,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design_system/components/shimmer.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_motion.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../../../core/images/poster_cache.dart';
 import '../models/title_format.dart';
 
 /// [cacheWidth] is the displayed logical width; it bounds decoded size.
@@ -37,13 +39,14 @@ class PosterImage extends StatelessWidget {
           ? PosterPlaceholder(title: title)
           : CachedNetworkImage(
               imageUrl: url,
+              cacheManager: posterCache,
               fit: fit,
               width: double.infinity,
               height: double.infinity,
               memCacheWidth: (cacheWidth * dpr).round(),
               fadeInDuration: AppMotion.of(context, AppMotion.quick),
               fadeOutDuration: Duration.zero,
-              placeholder: (_, _) => const ColoredBox(color: AppColors.fill),
+              placeholder: (_, _) => const Shimmer(),
               errorWidget: (_, _, _) => PosterPlaceholder(title: title),
             ),
     );
@@ -85,7 +88,7 @@ void precachePoster(BuildContext context, String? path, double cacheWidth) {
     ResizeImage.resizeIfNeeded(
       (cacheWidth * dpr).round(),
       null,
-      CachedNetworkImageProvider(url),
+      CachedNetworkImageProvider(url, cacheManager: posterCache),
     ),
     context,
     // Preloading is best effort; the visible image handles its own error.

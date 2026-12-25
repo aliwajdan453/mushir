@@ -4,11 +4,11 @@ import '../../../core/design_system/components/pressable.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
-import '../../../shared/titles/models/title_format.dart';
-import '../../../shared/titles/models/title_view.dart';
-import '../../../shared/titles/widgets/poster_hero.dart';
-import '../../../shared/titles/widgets/poster_image.dart';
-import '../../../shared/titles/widgets/watched_badge.dart';
+import '../models/title_format.dart';
+import '../models/title_view.dart';
+import 'poster_hero.dart';
+import 'poster_image.dart';
+import 'watched_badge.dart';
 
 class PosterTile extends StatelessWidget {
   const PosterTile({

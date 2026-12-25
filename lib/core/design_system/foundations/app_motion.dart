@@ -5,6 +5,7 @@ abstract final class AppMotion {
   static const medium = Duration(milliseconds: 280);
   static const press = Duration(milliseconds: 90);
   static const snackbar = Duration(seconds: 5);
+  static const shimmer = Duration(milliseconds: 1200);
   static const installReveal = Duration(milliseconds: 400);
   static const searchDebounce = Duration(milliseconds: 250);
   static const curve = Curves.easeOutCubic;

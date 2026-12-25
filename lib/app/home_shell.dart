@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design_system/foundations/app_colors.dart';
 import '../modules/discover/views/discover_page.dart';
 import '../modules/library/views/library_page.dart';
+import '../modules/my_list/views/my_list_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -22,6 +23,7 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           DiscoverPage(onOpenLibrary: () => setState(() => _index = 1)),
           const LibraryPage(),
+          const MyListPage(),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -44,6 +46,11 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.grid_view_outlined),
               selectedIcon: Icon(Icons.grid_view_rounded),
               label: 'Library',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bookmarks_outlined),
+              selectedIcon: Icon(Icons.bookmarks_rounded),
+              label: 'My List',
             ),
           ],
         ),

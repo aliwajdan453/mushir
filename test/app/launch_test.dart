@@ -35,7 +35,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('retry')));
     await tester.pumpAndSettle();
     expect(find.text('Retry'), findsNothing);
-    expect(find.text('What have you already watched?'), findsOneWidget);
+    expect(find.text('Welcome to Mushir'), findsOneWidget);
   });
 
   testWidgets('install shows determinate progress', (tester) async {
