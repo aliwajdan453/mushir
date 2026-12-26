@@ -205,6 +205,59 @@ void main() {
     expect(opacities(), everyElement(1.0));
   }, variant: _variant);
 
+  testWidgets('overlay status bar fade reverses the reveal', (tester) async {
+    useSmallScreen(tester);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    Future<void> pumpBar({required bool fade}) => tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Stack(
+            children: [
+              ListView(
+                controller: controller,
+                children: const [SizedBox(height: 3000)],
+              ),
+              AppOverlayBar(
+                scroll: controller,
+                revealOffset: 100,
+                title: 'Heat',
+                statusBarFade: fade,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final fadeFinder = find.descendant(
+      of: find.byType(AppOverlayBar),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).gradient != null,
+      ),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(of: fadeFinder, matching: find.byType(FadeTransition))
+              .first,
+        )
+        .opacity
+        .value;
+    await pumpBar(fade: false);
+    expect(fadeFinder, findsNothing);
+    await pumpBar(fade: true);
+    expect(opacity(), 1.0);
+    controller.jumpTo(116);
+    await tester.pump();
+    expect(opacity(), closeTo(0.5, 0.01));
+    controller.jumpTo(200);
+    await tester.pump();
+    expect(opacity(), 0.0);
+  }, variant: _variant);
+
   testWidgets('overlay back button pops the route', (tester) async {
     useSmallScreen(tester);
     final controller = ScrollController();

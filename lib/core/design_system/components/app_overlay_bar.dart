@@ -22,6 +22,7 @@ class AppOverlayBar extends StatefulWidget {
     required this.revealOffset,
     required this.title,
     this.actions = const [],
+    this.statusBarFade = false,
   });
 
   final ScrollController scroll;
@@ -31,6 +32,9 @@ class AppOverlayBar extends StatefulWidget {
   /// Trailing buttons, each `AppSpace.minTarget` wide.
   final List<Widget> actions;
 
+  /// Dark fade behind the status bar while artwork is under it.
+  final bool statusBarFade;
+
   @override
   State<AppOverlayBar> createState() => _AppOverlayBarState();
 }
@@ -38,6 +42,7 @@ class AppOverlayBar extends StatefulWidget {
 class _AppOverlayBarState extends State<AppOverlayBar>
     with SingleTickerProviderStateMixin {
   late final _reveal = AnimationController(vsync: this);
+  late final _fadeOut = ReverseAnimation(_reveal);
   final _started = ValueNotifier<bool>(false);
 
   @override
@@ -80,6 +85,7 @@ class _AppOverlayBarState extends State<AppOverlayBar>
       width: double.infinity,
       child: Stack(
         children: [
+          if (widget.statusBarFade) _StatusBarFade(opacity: _fadeOut),
           Positioned.fill(
             child: IgnorePointer(
               child: FadeTransition(
@@ -130,6 +136,37 @@ class _AppOverlayBarState extends State<AppOverlayBar>
       ),
     );
   }
+}
+
+class _StatusBarFade extends StatelessWidget {
+  const _StatusBarFade({required this.opacity});
+
+  final Animation<double> opacity;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: MediaQuery.paddingOf(context).top + AppSpace.s32,
+    child: IgnorePointer(
+      child: FadeTransition(
+        opacity: opacity,
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppColors.deckCaptionScrimEnd,
+                AppColors.deckCaptionScrimStart,
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _BarBackground extends StatelessWidget {
