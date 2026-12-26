@@ -16,10 +16,11 @@ lib/
     router/       go_router, AppNavigator, route paths, overlay helpers
     utils/        small helpers (Debouncer)
   shared/         used by two or more features
+    backup/       export and import of marks and AI sessions (JSON file)
     onboarding/   the "onboarding done" state
     titles/       title models, repository, Marks, Browse, shared widgets
   modules/        one folder per feature
-    detail/  discover/  launch/  library/  my_list/  onboarding/
+    ask_ai/  detail/  discover/  launch/  library/  my_list/  onboarding/
   generated/      build output, git-ignored, never committed
 ```
 
@@ -85,6 +86,10 @@ calls `Marks.setWatched`, shows a snack on failure and rethrows. `Marks` and
 Use `ref.read(appNavigatorProvider).openTitle(...)`. `push` returns a Future
 that completes when the page is popped, so do not `await` it unless you want
 to wait for that.
+
+`/ask-ai/chat` shows `ChatPage`. The Ask AI tab opens it when a model finishes
+loading and the tab is visible. Only `widgets/chat_markdown.dart` imports
+`gpt_markdown`.
 
 `AppGate` is not a route per state. It switches between install, error,
 onboarding and home from provider state.

@@ -11,12 +11,17 @@ import 'package:movies_app/core/catalog/catalog_install_state.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
 import 'package:movies_app/core/router/route_paths.dart';
 import 'package:movies_app/core/router/routes.dart';
+import 'package:movies_app/modules/ask_ai/models/llm_types.dart';
+import 'package:movies_app/modules/ask_ai/repo/llm_runtime.dart';
 import 'package:movies_app/modules/detail/providers/title_detail_providers.dart';
 import 'package:movies_app/modules/discover/view_models/deck.dart';
 import 'package:movies_app/modules/onboarding/providers/onboarding_picks_provider.dart';
 import 'package:movies_app/shared/onboarding/view_models/onboarding.dart';
 import 'package:movies_app/shared/titles/models/browse_query.dart';
+import 'package:movies_app/shared/titles/models/suggestion_query.dart';
+import 'package:movies_app/shared/titles/models/title_match.dart';
 import 'package:movies_app/shared/titles/models/title_view.dart';
+import 'package:movies_app/shared/titles/repo/title_repository.dart';
 import 'package:movies_app/shared/titles/view_models/browse.dart';
 import 'package:movies_app/shared/titles/view_models/marks.dart';
 
@@ -183,8 +188,10 @@ Widget testApp({
   Map<String, List<TitleView>>? recent,
   FakeMarks? marks,
   void Function()? onLoadMore,
+  List<Override> extra = const [],
 }) {
   final overrides = <Override>[
+    ...extra,
     install ??
         catalogInstallProvider.overrideWith(
           (ref) =>
@@ -260,4 +267,234 @@ void useSurface(
     tester.view.reset();
     tester.platformDispatcher.clearAllTestValues();
   });
+}
+
+class FakeLlmSession implements LlmSession {
+  FakeLlmSession({this.backend = AskAiBackend.gpu});
+
+  final AskAiBackend backend;
+  final instructions = <String>[];
+  final prompts = <String>[];
+  final remembered = <String?>[];
+  final replyKept = <String Function(String)?>[];
+  final seeds = <int>[];
+  var closed = false;
+  var stopCalls = 0;
+  var endChatCalls = 0;
+  StreamController<String>? reply;
+  Object? failWith;
+  Object? startChatError;
+
+  @override
+  AskAiBackend? get loadedBackend => backend;
+
+  @override
+  int get contextTokens => 4096;
+
+  @override
+  int? lastInputTokens = 120;
+
+  @override
+  int? lastOutputTokens = 30;
+
+  @override
+  Future<void> startChat({
+    required String systemInstruction,
+    required int randomSeed,
+  }) async {
+    if (startChatError != null) throw startChatError!;
+    instructions.add(systemInstruction);
+    seeds.add(randomSeed);
+  }
+
+  @override
+  Stream<String> send(
+    String text, {
+    String? remember,
+    String Function(String reply)? rememberReply,
+  }) {
+    prompts.add(text);
+    remembered.add(remember);
+    replyKept.add(rememberReply);
+    // Closed by stop and close.
+    // ignore: close_sinks
+    final controller = reply = StreamController<String>();
+    if (failWith != null) controller.addError(failWith!);
+    return controller.stream;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls++;
+    await reply?.close();
+  }
+
+  @override
+  Future<void> endChat() async => endChatCalls++;
+
+  @override
+  Future<void> close() async {
+    closed = true;
+    await reply?.close();
+  }
+}
+
+class FakeLlmRuntime implements LlmRuntime {
+  FakeLlmRuntime({
+    this.installed = true,
+    this.backend = AskAiBackend.gpu,
+    this.loadedBackend,
+  });
+
+  bool installed;
+  AskAiBackend backend;
+  AskAiBackend? loadedBackend;
+  var readyCalls = 0;
+  var loadCalls = 0;
+  var memory = 900;
+  final sessions = <FakeLlmSession>[];
+  final installProgress = <int>[];
+  Completer<void>? installGate;
+  Completer<void>? loadGate;
+  Object? installError;
+  Object? loadError;
+  Completer<void>? _cancelled;
+
+  @override
+  final models = const [
+    LlmModelInfo(id: 'a', name: 'Alpha', sizeBytes: 300 << 20, file: 'a.bin'),
+    LlmModelInfo(
+      id: 'b',
+      name: 'Beta',
+      sizeBytes: 900 << 20,
+      file: 'b.bin',
+      note: 'Needs a phone with 8 GB of RAM',
+    ),
+    LlmModelInfo(
+      id: 'c',
+      name: 'Gemma 4 E2B Instruct Extended Edition',
+      sizeBytes: 500 << 20,
+      file: 'c.bin',
+    ),
+  ];
+
+  @override
+  String get defaultModelId => 'a';
+
+  @override
+  AskAiBackend get defaultBackend => backend;
+
+  @override
+  String get platform => 'android';
+
+  @override
+  String get osVersion => 'Test 1';
+
+  @override
+  int get maxOutputTokens => 512;
+
+  @override
+  Future<void> ensureReady() async => readyCalls++;
+
+  @override
+  Future<bool> isInstalled(String modelId) async => installed;
+
+  @override
+  Future<void> install(
+    String modelId,
+    void Function(int percent) onProgress,
+  ) async {
+    final cancelled = _cancelled = Completer<void>();
+    if (installError != null) throw installError!;
+    installProgress.forEach(onProgress);
+    final gate = installGate;
+    if (gate != null) {
+      await Future.any([gate.future, cancelled.future]);
+      if (cancelled.isCompleted) throw const LlmDownloadCancelled();
+    }
+    installed = true;
+  }
+
+  @override
+  void cancelInstall() {
+    final cancelled = _cancelled;
+    if (cancelled != null && !cancelled.isCompleted) cancelled.complete();
+  }
+
+  @override
+  Future<LlmSession> load(String modelId, AskAiBackend requested) async {
+    loadCalls++;
+    await loadGate?.future;
+    if (loadError != null) throw loadError!;
+    final session = FakeLlmSession(backend: loadedBackend ?? requested);
+    sessions.add(session);
+    return session;
+  }
+
+  @override
+  Future<int?> memoryFootprint() async => memory;
+}
+
+class FakeTitles implements TitleRepository {
+  FakeTitles(
+    this.watched, {
+    this.catalog = const {},
+    this.suggestions = const [],
+  });
+
+  /// What [suggestionCandidates] draws from, per kind.
+  final List<TitleView> suggestions;
+  final asked = <SuggestionQuery>[];
+
+  final List<TitleView> watched;
+
+  /// Catalog titles by their name as the model wrote it.
+  final Map<String, TitleView> catalog;
+  BrowseQuery? lastQuery;
+  var matchCalls = 0;
+
+  @override
+  Future<Map<String, TitleView>> matchTitles(
+    List<TitleMatchQuery> queries, {
+    String? preferType,
+  }) async {
+    matchCalls++;
+    return {for (final q in queries) q.key: ?catalog[q.title]};
+  }
+
+  @override
+  Future<List<TitleView>> suggestionCandidates(
+    SuggestionQuery query, {
+    int limit = 120,
+  }) async {
+    asked.add(query);
+    return [
+      for (final t in suggestions)
+        if (t.type == query.type && !query.exclude.contains(t.id)) t,
+    ];
+  }
+
+  @override
+  Future<List<TitleView>> findMany(List<({int id, String type})> refs) async =>
+      [
+        for (final r in refs)
+          for (final t in [...suggestions, ...catalog.values])
+            if (t.id == r.id && t.type == r.type) t,
+      ];
+
+  @override
+  Future<List<TitleView>> browse(
+    BrowseQuery query, {
+    int limit = 60,
+    int offset = 0,
+  }) async {
+    lastQuery = query;
+    return [
+      for (final title in watched)
+        if (title.type == query.type) title,
+    ];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

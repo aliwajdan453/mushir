@@ -55,7 +55,14 @@ class AppMenuButton<T> extends PlatformWidget {
         onTap: controller.isOpen ? controller.close : controller.open,
         child: SizedBox.square(
           dimension: AppSpace.minTarget,
-          child: Center(child: AppIcon(icon, color: AppColors.ink)),
+          // The dots fill the middle of the glyph; this puts them on the edge.
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Transform.translate(
+              offset: const Offset(AppSpace.s8, 0),
+              child: AppIcon(icon, size: AppSpace.s20, color: AppColors.ink),
+            ),
+          ),
         ),
       ),
     );
@@ -65,7 +72,7 @@ class AppMenuButton<T> extends PlatformWidget {
   Widget buildMaterial(BuildContext context) {
     return PopupMenuButton<T>(
       tooltip: tooltip,
-      icon: AppIcon(icon, color: AppColors.ink),
+      icon: AppIcon(icon, size: AppSpace.s20, color: AppColors.ink),
       onSelected: onSelected,
       itemBuilder: (_) => [
         for (final item in items)

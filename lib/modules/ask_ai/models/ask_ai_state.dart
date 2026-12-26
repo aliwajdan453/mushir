@@ -1,0 +1,63 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import 'chat_message.dart';
+import 'llm_types.dart';
+
+part '../../../generated/modules/ask_ai/models/ask_ai_state.freezed.dart';
+
+enum AskAiPhase {
+  idle,
+  preparing,
+  downloading,
+  loading,
+  ready,
+  generating,
+  unloading;
+
+  bool get isWorking =>
+      this == preparing || this == downloading || this == loading;
+}
+
+enum AskAiNotice { downloadFailed, loadFailed }
+
+@freezed
+abstract class AskAiState with _$AskAiState {
+  const AskAiState._();
+
+  const factory AskAiState({
+    required String modelId,
+    required AskAiBackend backend,
+    @Default(AskAiPhase.idle) AskAiPhase phase,
+    @Default(0) int downloadPercent,
+    AskAiBackend? loadedBackend,
+    @Default(<String>{}) Set<String> downloaded,
+    AskAiNotice? notice,
+    int? memoryAfterLoad,
+    @Default(<ChatMessage>[]) List<ChatMessage> messages,
+    @Default(false) bool chatFull,
+
+    /// The saved row of the open chat; null until it is written.
+    int? sessionId,
+
+    /// What to go back to when a switch from the chat fails or is cancelled.
+    String? previousModelId,
+    AskAiBackend? previousBackend,
+  }) = _AskAiState;
+
+  bool get busy => phase != AskAiPhase.idle && phase != AskAiPhase.ready;
+
+  bool get loaded =>
+      phase == AskAiPhase.ready || phase == AskAiPhase.generating;
+
+  bool get working => phase.isWorking;
+
+  bool get canInitialize => phase == AskAiPhase.idle;
+
+  bool get canStop => phase == AskAiPhase.generating;
+
+  bool get canUnload => working || loaded;
+
+  bool get canSend => phase == AskAiPhase.ready && !chatFull;
+
+  bool get fellBack => loadedBackend != null && loadedBackend != backend;
+}

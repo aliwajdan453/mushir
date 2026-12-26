@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
 import '../models/browse_query.dart';
+import '../models/suggestion_query.dart';
+import '../models/title_match.dart';
 import '../models/title_view.dart';
 import 'search_query.dart';
 
@@ -27,6 +29,11 @@ const _unmarked =
     'COALESCE(m.watched, 0) = 0 AND COALESCE(m.not_interested, 0) = 0 '
     'AND COALESCE(m.watchlisted, 0) = 0 AND COALESCE(m.favorite, 0) = 0';
 
+const _notRelatedToDisliked =
+    't.id NOT IN (SELECT d.related_id FROM user_marks x '
+    'CROSS JOIN catalog.related d ON d.title_id = x.title_id '
+    'AND d.type = x.type WHERE x.type = ? AND x.rating <= 2)';
+
 @visibleForTesting
 const candidatesSql =
     'SELECT $_cardColumns, SUM(CASE r.source '
@@ -46,6 +53,11 @@ const candidatesSql =
     'CROSS JOIN catalog.related d ON d.title_id = x.title_id '
     'AND d.type = x.type WHERE x.type = ? AND x.rating <= 2) '
     'GROUP BY t.id ORDER BY weight DESC, t.popularity DESC LIMIT ?';
+
+const _anchoredMax = 30;
+const _anchoredMin = 8;
+const _anchoredFill = 15;
+const _topUpTo = 50;
 
 class TitleRepository {
   TitleRepository(this._db);
@@ -196,6 +208,252 @@ class TitleRepository {
         )
         .get();
     return rows.isEmpty ? null : _toView(rows.first, full: true);
+  }
+
+  /// One full-text query for all of [queries]; each key that names exactly one
+  /// catalog title maps to it. Names are matched exactly, never fuzzily.
+  Future<Map<String, TitleView>> matchTitles(
+    List<TitleMatchQuery> queries, {
+    String? preferType,
+  }) async {
+    final expressions = <String, String>{};
+    for (final query in queries) {
+      final words = titleSearchWords(query.title);
+      if (words.isEmpty) continue;
+      expressions[query.key] =
+          '({title original_title} : (${words.map((w) => '"$w"').join(' ')}))';
+    }
+    if (expressions.isEmpty) return const {};
+    final rows = await _db
+        .customSelect(
+          'SELECT $_cardColumns FROM catalog.titles t $_marksJoin '
+          'WHERE t.rowid IN (SELECT rowid FROM catalog.titles_fts '
+          'WHERE titles_fts MATCH ?)',
+          variables: [Variable(expressions.values.toSet().join(' OR '))],
+        )
+        .get();
+    final candidates = [for (final row in rows) _matchRow(_toView(row))];
+    final found = <String, TitleView>{};
+    for (final query in queries) {
+      if (!expressions.containsKey(query.key)) continue;
+      final hit = pickTitleMatch(query, candidates, preferType: preferType);
+      if (hit != null) found[query.key] = hit.value;
+    }
+    return found;
+  }
+
+  static MatchRow<TitleView> _matchRow(TitleView view) => MatchRow(
+    value: view,
+    type: view.type,
+    title: view.title,
+    originalTitle: view.originalTitle,
+    year: view.year,
+    votes: view.voteCount,
+  );
+
+  /// The titles for [refs] in one query, in the order of [refs].
+  Future<List<TitleView>> findMany(List<({int id, String type})> refs) async {
+    if (refs.isEmpty) return const [];
+    final rows = await _db
+        .customSelect(
+          'SELECT $_cardColumns FROM catalog.titles t $_marksJoin '
+          'WHERE t.id IN (SELECT value FROM json_each(?))',
+          variables: [
+            Variable(jsonEncode({for (final r in refs) r.id}.toList())),
+          ],
+        )
+        .get();
+    final byRef = {
+      for (final view in rows.map(_toView)) (view.id, view.type): view,
+    };
+    return [for (final ref in refs) ?byRef[(ref.id, ref.type)]];
+  }
+
+  /// Unseen titles for [query], best first. With an anchor of this kind: its
+  /// related titles, then titles related to those, then (only when fewer than
+  /// 8 were found) popular ones that share a genre with it. Without: titles
+  /// by the user's taste, topped up with popular ones to [_topUpTo].
+  Future<List<TitleView>> suggestionCandidates(
+    SuggestionQuery query, {
+    int limit = 120,
+  }) async {
+    final filters = _suggestionFilters(query);
+    final anchor = query.relatedTo;
+    if (anchor != null && anchor.type == query.type) {
+      return _anchoredCandidates(query, anchor, filters);
+    }
+    return _tasteCandidates(query, filters, limit);
+  }
+
+  /// Runs [sql] and adds each row not already in [found], keyed by title id.
+  Future<void> _addRows(
+    Map<int, TitleView> found,
+    String sql,
+    List<Variable> variables,
+  ) async {
+    final rows = await _db.customSelect(sql, variables: variables).get();
+    for (final row in rows) {
+      final view = _toView(row);
+      found.putIfAbsent(view.id, () => view);
+    }
+  }
+
+  Future<List<TitleView>> _anchoredCandidates(
+    SuggestionQuery query,
+    ({int id, String type}) anchor,
+    ({String sql, List<Variable> variables}) filters,
+  ) async {
+    final found = <int, TitleView>{};
+    final from = [Variable(anchor.id), Variable(query.type)];
+    await _addRows(
+      found,
+      'SELECT $_cardColumns FROM catalog.related r '
+      'JOIN catalog.titles t ON t.id = r.related_id AND t.type = r.type '
+      '$_marksJoin WHERE r.title_id = ? AND r.type = ? AND r.in_catalog = 1 '
+      'AND ${filters.sql} '
+      "ORDER BY r.source = 'recommendation' DESC, r.position",
+      [...from, ...filters.variables],
+    );
+    final room = _anchoredMax > found.length ? _anchoredMax - found.length : 0;
+    if (room > 0) {
+      await _addRows(
+        found,
+        'SELECT $_cardColumns, COUNT(DISTINCT r.title_id) AS links, '
+        'SUM(CASE r.source WHEN \'recommendation\' THEN 3.0 ELSE 1.0 END '
+        '/ (1.0 + r.position / 10.0)) AS weight '
+        'FROM catalog.related r '
+        'JOIN catalog.titles t ON t.id = r.related_id AND t.type = r.type '
+        '$_marksJoin '
+        'WHERE r.type = ? AND r.in_catalog = 1 AND t.vote_count >= 200 '
+        'AND r.title_id IN (SELECT related_id FROM catalog.related '
+        'WHERE title_id = ? AND type = ? AND in_catalog = 1) '
+        'AND ${_sharesGenre('?')} AND ${filters.sql} '
+        'GROUP BY t.id ORDER BY links DESC, weight DESC, t.popularity DESC '
+        'LIMIT ?',
+        [
+          Variable(query.type),
+          ...from,
+          Variable(anchor.id),
+          ...filters.variables,
+          Variable(room),
+        ],
+      );
+    }
+    if (found.length < _anchoredMin) {
+      await _addRows(
+        found,
+        'SELECT $_cardColumns FROM catalog.titles t $_marksJoin '
+        'WHERE t.type = ? AND t.vote_count >= 200 '
+        'AND ${_sharesGenre('?')} AND ${filters.sql} '
+        'ORDER BY t.popularity DESC, t.rowid LIMIT ?',
+        [
+          Variable(query.type),
+          Variable(anchor.id),
+          ...filters.variables,
+          const Variable(_anchoredFill),
+        ],
+      );
+    }
+    return found.values.toList();
+  }
+
+  Future<List<TitleView>> _tasteCandidates(
+    SuggestionQuery query,
+    ({String sql, List<Variable> variables}) filters,
+    int limit,
+  ) async {
+    final found = <int, TitleView>{};
+    await _addRows(
+      found,
+      'SELECT $_cardColumns, SUM(CASE r.source '
+      "WHEN 'recommendation' THEN 3.0 ELSE 1.0 END "
+      '/ (1.0 + r.position / 10.0)) AS weight '
+      'FROM user_marks l '
+      'CROSS JOIN catalog.related r '
+      'ON r.title_id = l.title_id AND r.type = l.type '
+      'JOIN catalog.titles t ON t.id = r.related_id AND t.type = r.type '
+      '$_marksJoin '
+      'WHERE l.type = ? AND l.watched = 1 '
+      'AND (l.rating IS NULL OR l.rating >= 4) '
+      'AND r.in_catalog = 1 AND t.vote_count >= 20 AND ${filters.sql} '
+      'GROUP BY t.id ORDER BY weight DESC, t.popularity DESC LIMIT ?',
+      [Variable(query.type), ...filters.variables, Variable(limit)],
+    );
+    if (found.length < _topUpTo) {
+      await _addRows(
+        found,
+        'SELECT $_cardColumns FROM catalog.titles t $_marksJoin '
+        'WHERE t.type = ? AND t.vote_count >= 200 AND ${filters.sql} '
+        'ORDER BY t.popularity DESC, t.rowid LIMIT ?',
+        [Variable(query.type), ...filters.variables, const Variable(_topUpTo)],
+      );
+    }
+    return found.values
+        .take(found.length < _topUpTo ? _topUpTo : limit)
+        .toList();
+  }
+
+  /// True when the title shares a genre with the anchor given as the `?`.
+  static String _sharesGenre(String anchorId) =>
+      'EXISTS (SELECT 1 FROM catalog.title_genres a '
+      'JOIN catalog.title_genres b ON b.type = a.type '
+      'AND b.genre_id = a.genre_id AND b.title_id = $anchorId '
+      'WHERE a.type = t.type AND a.title_id = t.id)';
+
+  /// The rules every suggestion shares, with their variables in order.
+  static ({String sql, List<Variable> variables}) _suggestionFilters(
+    SuggestionQuery query,
+  ) {
+    final sql = <String>[
+      't.poster_path IS NOT NULL',
+      _unmarked,
+      't.id NOT IN (SELECT value FROM json_each(?))',
+      _notRelatedToDisliked,
+    ];
+    final anchor = query.relatedTo;
+    final left = {
+      ...query.exclude,
+      if (anchor != null && anchor.type == query.type) anchor.id,
+    };
+    final vars = <Variable>[
+      Variable(jsonEncode(left.toList())),
+      Variable(query.type),
+    ];
+    for (final group in query.genreGroups) {
+      sql.add(
+        't.id IN (SELECT title_id FROM catalog.title_genres '
+        'WHERE type = ? AND genre_id IN (SELECT value FROM json_each(?)))',
+      );
+      vars
+        ..add(Variable(query.type))
+        ..add(Variable(jsonEncode(group)));
+    }
+    if (query.excludedGenres.isNotEmpty) {
+      sql.add(
+        't.id NOT IN (SELECT title_id FROM catalog.title_genres '
+        'WHERE type = ? AND genre_id IN (SELECT value FROM json_each(?)))',
+      );
+      vars
+        ..add(Variable(query.type))
+        ..add(Variable(jsonEncode(query.excludedGenres)));
+    }
+    if (query.yearFrom != null) {
+      sql.add('t.year >= ?');
+      vars.add(Variable(query.yearFrom));
+    }
+    if (query.yearTo != null) {
+      sql.add('t.year <= ?');
+      vars.add(Variable(query.yearTo));
+    }
+    if (query.maxRuntime != null) {
+      sql.add('t.runtime IS NOT NULL AND t.runtime <= ?');
+      vars.add(Variable(query.maxRuntime));
+    }
+    if (query.language != null) {
+      sql.add('t.original_language = ?');
+      vars.add(Variable(query.language));
+    }
+    return (sql: sql.join(' AND '), variables: vars);
   }
 
   /// Recommendations first, then similar; in-catalog titles ahead of the rest.
@@ -443,6 +701,49 @@ class TitleRepository {
         );
       }
       await writeState(flag, '1');
+    });
+  }
+
+  /// Merges backed-up rows keeping their own dates; the newer updatedAt wins,
+  /// and a tie or a missing date keeps the row already here. Returns the rows
+  /// written.
+  Future<List<TitleMark>> mergeMarks(Iterable<UserMark> incoming) {
+    return _db.transaction(() async {
+      final local = {
+        for (final row in await _db.select(_db.userMarks).get())
+          (row.titleId, row.type): row,
+      };
+      final written = <(int, String), UserMark>{};
+      for (final row in incoming) {
+        final key = (row.titleId, row.type);
+        final mine = local[key];
+        final newer = row.updatedAt;
+        final wins =
+            mine == null ||
+            (newer != null &&
+                (mine.updatedAt == null || newer.isAfter(mine.updatedAt!)));
+        if (!wins) continue;
+        local[key] = row;
+        written[key] = row;
+      }
+      await _db.batch(
+        (batch) => batch.insertAll(_db.userMarks, [
+          for (final row in written.values) row.toCompanion(false),
+        ], mode: InsertMode.insertOrReplace),
+      );
+      return [
+        for (final row in written.values)
+          TitleMark(
+            id: row.titleId,
+            type: row.type,
+            watched: row.watched,
+            rating: row.rating,
+            notInterested: row.notInterested,
+            favorite: row.favorite,
+            watchlisted: row.watchlisted,
+            review: row.review,
+          ),
+      ];
     });
   }
 

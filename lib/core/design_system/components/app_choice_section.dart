@@ -9,10 +9,11 @@ import '../foundations/app_text.dart';
 import '../foundations/platform_widget.dart';
 
 class AppChoice<T> {
-  const AppChoice(this.value, this.label);
+  const AppChoice(this.value, this.label, {this.detail});
 
   final T value;
   final String label;
+  final String? detail;
 }
 
 /// A titled single-choice list; a box widget, so place it in a sliver adapter.
@@ -24,6 +25,7 @@ class AppChoiceSection<T> extends PlatformWidget {
     required this.selected,
     required this.onChanged,
     this.keyPrefix = 'choice',
+    this.onReselected,
   });
 
   final String header;
@@ -32,10 +34,21 @@ class AppChoiceSection<T> extends PlatformWidget {
   final ValueChanged<T> onChanged;
   final String keyPrefix;
 
+  /// Called when the row that is already selected is tapped.
+  final VoidCallback? onReselected;
+
   void _select(T value) {
-    if (value == selected) return;
+    if (value == selected) {
+      onReselected?.call();
+      return;
+    }
     HapticFeedback.selectionClick();
     onChanged(value);
+  }
+
+  Widget? _detail(AppChoice<T> choice) {
+    final detail = choice.detail;
+    return detail == null ? null : Text(detail, style: AppText.footnote);
   }
 
   @override
@@ -44,6 +57,8 @@ class AppChoiceSection<T> extends PlatformWidget {
       backgroundColor: Colors.transparent,
       header: Text(header),
       hasLeading: false,
+      dividerMargin: AppSpace.s16,
+      additionalDividerMargin: 0,
       children: [
         for (final choice in choices)
           Semantics(
@@ -51,7 +66,12 @@ class AppChoiceSection<T> extends PlatformWidget {
             inMutuallyExclusiveGroup: true,
             child: CupertinoListTile(
               key: ValueKey('$keyPrefix-${choice.value}'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s16,
+                vertical: AppSpace.s8,
+              ),
               title: Text(choice.label, style: AppText.body),
+              subtitle: _detail(choice),
               trailing: choice.value == selected
                   ? const AppIcon(AppIcons.check, color: AppColors.ink)
                   : null,
@@ -87,6 +107,7 @@ class AppChoiceSection<T> extends PlatformWidget {
             key: ValueKey('$keyPrefix-${choice.value}'),
             selected: choice.value == selected,
             title: Text(choice.label, style: AppText.body),
+            subtitle: _detail(choice),
             trailing: choice.value == selected
                 ? const AppIcon(AppIcons.check, color: AppColors.ink)
                 : null,

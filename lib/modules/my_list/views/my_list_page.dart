@@ -5,6 +5,7 @@ import '../../../core/design_system/components/app_sliver_page.dart';
 import '../../../core/design_system/components/empty_state.dart';
 import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/router/app_navigator.dart';
+import '../../../shared/backup/widgets/backup_menu_button.dart';
 import '../../../shared/titles/models/browse_query.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/navigation/open_title.dart';
@@ -61,6 +62,7 @@ class _MyListPageState extends ConsumerState<MyListPage>
     return AppSliverPage(
       controller: scroll,
       title: 'My List',
+      actions: const [BackupMenuButton(key: ValueKey('my-list-menu'))],
       pinned: MyListControls(
         segment: _segment,
         onSegment: _setSegment,

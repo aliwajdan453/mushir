@@ -21,8 +21,8 @@ abstract final class AppIcons {
     Icons.cancel_rounded,
   );
   static const more = AppIconData(
-    CupertinoIcons.ellipsis,
-    Icons.more_horiz_rounded,
+    CupertinoIcons.ellipsis_vertical,
+    Icons.more_vert_rounded,
   );
   static const filter = AppIconData(
     CupertinoIcons.line_horizontal_3_decrease,
@@ -99,6 +99,31 @@ abstract final class AppIcons {
     CupertinoIcons.bookmark_fill,
     Icons.bookmarks_rounded,
   );
+  static const askAi = AppIconData(
+    CupertinoIcons.sparkles,
+    Icons.auto_awesome_outlined,
+  );
+  static const askAiFilled = AppIconData(
+    CupertinoIcons.sparkles,
+    Icons.auto_awesome,
+  );
+  static const expand = AppIconData(
+    CupertinoIcons.chevron_down,
+    Icons.expand_more_rounded,
+  );
+  static const arrowUp = AppIconData(
+    CupertinoIcons.arrow_up,
+    Icons.arrow_upward_rounded,
+  );
+  static const arrowDown = AppIconData(
+    CupertinoIcons.arrow_down,
+    Icons.arrow_downward_rounded,
+  );
+  static const stop = AppIconData(CupertinoIcons.stop_fill, Icons.stop_rounded);
+  static const history = AppIconData(
+    CupertinoIcons.clock,
+    Icons.history_rounded,
+  );
   static const watchlist = AppIconData(
     CupertinoIcons.bookmark,
     Icons.bookmark_border_rounded,
@@ -114,6 +139,10 @@ abstract final class AppIcons {
   static const favoriteFilled = AppIconData(
     CupertinoIcons.heart_fill,
     Icons.favorite_rounded,
+  );
+  static const info = AppIconData(
+    CupertinoIcons.info,
+    Icons.info_outline_rounded,
   );
   static const edit = AppIconData(CupertinoIcons.pencil, Icons.edit_outlined);
   static const private = AppIconData(

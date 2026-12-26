@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design_system/components/app_tab_bar.dart';
 import '../core/design_system/foundations/app_icons.dart';
 import '../core/design_system/foundations/app_motion.dart';
+import '../modules/ask_ai/views/ask_ai_page.dart';
 import '../modules/discover/views/discover_page.dart';
 import '../modules/library/views/library_page.dart';
 import '../modules/my_list/views/my_list_page.dart';
@@ -10,6 +11,7 @@ import '../modules/my_list/views/my_list_page.dart';
 const _discoverIndex = 0;
 const _libraryIndex = 1;
 const _myListIndex = 2;
+const _askAiIndex = 3;
 
 const _tabs = [
   AppTab(
@@ -27,6 +29,11 @@ const _tabs = [
     icon: AppIcons.myList,
     activeIcon: AppIcons.myListFilled,
   ),
+  AppTab(
+    label: 'Ask AI',
+    icon: AppIcons.askAi,
+    activeIcon: AppIcons.askAiFilled,
+  ),
 ];
 
 class HomeShell extends StatefulWidget {
@@ -39,12 +46,14 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final _libraryScroll = ScrollController();
   final _myListScroll = ScrollController();
+  final _askAiScroll = ScrollController();
   int _index = _discoverIndex;
 
   @override
   void dispose() {
     _libraryScroll.dispose();
     _myListScroll.dispose();
+    _askAiScroll.dispose();
     super.dispose();
   }
 
@@ -53,6 +62,7 @@ class _HomeShellState extends State<HomeShell> {
   ScrollController? get _visibleScroll => switch (_index) {
     _libraryIndex => _libraryScroll,
     _myListIndex => _myListScroll,
+    _askAiIndex => _askAiScroll,
     _ => null,
   };
 
@@ -89,6 +99,10 @@ class _HomeShellState extends State<HomeShell> {
           PrimaryScrollController(
             controller: _myListScroll,
             child: const MyListPage(),
+          ),
+          PrimaryScrollController(
+            controller: _askAiScroll,
+            child: const AskAiPage(),
           ),
         ],
       ),

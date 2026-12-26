@@ -5,8 +5,9 @@ catalog on the device, lets you mark what you have seen, and suggests what to
 watch next from that history. Repository:
 https://github.com/aliwajdan453/mushir
 
-There is no backend, no account and no analytics. The only network use is
-loading poster images from `image.tmdb.org`.
+There is no backend, no account and no analytics. Network use is poster
+images from `image.tmdb.org` and the on-device model downloads you start from
+Ask AI (from `huggingface.co`).
 
 ## Features
 
@@ -130,13 +131,47 @@ Two optional tests are skipped unless you set an environment variable:
 - `V1_MOVIES_DB=/path/to/old.sqlite` runs the upgrade test from the first
   database version (`test/core/database/migration_test.dart`).
 
+## Ask AI
+
+The Ask AI tab runs a small language model on the phone (LiteRT-LM through
+`flutter_edge_ai`, Android arm64 and iPhone). The tab lists four models and a
+CPU or GPU choice, with one button that downloads (once) and loads the model.
+When it is loaded, a chat opens: ask about movies or shows, and the model
+remembers the earlier messages of that chat. Replies render as markdown; the
+model's text never loads images or opens links. When you ask for suggestions,
+the app offers the model up to 50 unseen titles from the catalog that fit your
+request (genre, era, language, length, "like X") and your taste, and the model
+picks from that list. A reply line that names a catalog title becomes a tile
+with the catalog's poster, year and score; other lines stay text. The
+model name in the chat bar opens the model sheet; switching starts a new chat.
+Each chat is one row in `ai_sessions.sqlite` in the documents folder, separate
+from your marks, with the request, the full prompt, the reply and timings (see
+the info button in the chat). TMDB's API terms restrict using its data with
+machine-learning or AI applications, so settle the data source terms before
+shipping this.
+
+## Data backup
+
+Your marks, ratings, reviews and AI chats live only on the phone, so a delete
+and reinstall erases them. To keep them, open My List, tap the menu and choose
+Export data. Share the `mushir-backup-YYYY-MM-DD.json` file to Files, WhatsApp
+or anywhere else. After reinstalling, choose Import data in My List, or Import
+a backup on the first screen.
+
+- Included: every mark (watched, rating, favorite, watchlist, not interested,
+  review, dates), the onboarding flag and all saved AI sessions with their turns.
+- Not included: the catalog, downloaded model files and posters.
+- Export is manual; nothing is backed up on its own.
+- The file is not encrypted. It contains your reviews and AI chats, so share it
+  only with yourself.
+- Import checks the whole file first, asks you to confirm, and keeps whichever
+  mark was changed last. Importing the same file twice changes nothing.
+
 ## Roadmap and known gaps
 
 Planned, not built:
 
-- On-device LLM suggestions. Not started. TMDB's API terms restrict using its
-  data with machine-learning or AI applications, so the data source terms must
-  be settled first.
+
 - Undo in Discover. The logic exists (`Marks.restore`), but no screen offers it.
 - An in-app credit for TMDB (an About screen). Today the notice is only in
   this README.

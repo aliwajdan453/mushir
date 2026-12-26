@@ -8,7 +8,7 @@
 | Gradle | 9.5.0 (`android/gradle/wrapper/gradle-wrapper.properties`) |
 | Android Gradle Plugin | 9.3.1 (`android/settings.gradle.kts`) |
 | Kotlin | 2.4.20 (`android/settings.gradle.kts`) |
-| Android | min 24, target and compile 36, taken from Flutter's `flutter.minSdkVersion` and friends |
+| Android | min 30 (LiteRT needs it; arm64-v8a only), target and compile 36, taken from Flutter's `flutter.minSdkVersion` and friends |
 | iOS | deployment target 15.0, iPhone only, Swift Package Manager (no Podfile) |
 
 These match the templates of the installed Flutter. Do not go past the versions

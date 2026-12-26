@@ -5,6 +5,7 @@ import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_icons.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../../../shared/backup/widgets/import_backup_button.dart';
 
 class IntroView extends StatelessWidget {
   const IntroView({super.key, required this.onStart});
@@ -60,13 +61,19 @@ class IntroView extends StatelessWidget {
                 AppSpace.page,
                 AppSpace.s12,
               ),
-              child: SizedBox(
-                width: double.infinity,
-                child: PrimaryButton(
-                  key: const ValueKey('onboarding-start'),
-                  label: 'Get started',
-                  onPressed: onStart,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: PrimaryButton(
+                      key: const ValueKey('onboarding-start'),
+                      label: 'Get started',
+                      onPressed: onStart,
+                    ),
+                  ),
+                  const ImportBackupButton(key: ValueKey('onboarding-import')),
+                ],
               ),
             ),
           ],

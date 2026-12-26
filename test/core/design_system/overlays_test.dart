@@ -10,7 +10,9 @@ import 'package:movies_app/core/design_system/components/app_dialog.dart';
 import 'package:movies_app/core/design_system/components/app_menu_button.dart';
 import 'package:movies_app/core/design_system/components/app_message.dart';
 import 'package:movies_app/core/design_system/components/app_sheet.dart';
+import 'package:movies_app/core/design_system/components/pressable.dart';
 import 'package:movies_app/core/design_system/foundations/app_icons.dart';
+import 'package:movies_app/core/design_system/foundations/app_space.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
 import 'package:movies_app/core/router/overlay_navigation.dart';
 import 'package:movies_app/shared/titles/widgets/rating_sheet.dart';
@@ -248,6 +250,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(picked, ['b']);
     expect(find.text('Remove'), findsNothing);
+  }, variant: _platforms);
+
+  testWidgets('menu button tap target is at least 44 pt', (tester) async {
+    if (!_ios) return;
+    await _pump(
+      tester,
+      body: Center(
+        child: AppMenuButton<String>(
+          icon: AppIcons.more,
+          tooltip: 'Options',
+          onSelected: (_) {},
+          items: const [AppMenuItem(value: 'a', label: 'Redo')],
+        ),
+      ),
+    );
+    final size = tester.getSize(
+      find.descendant(
+        of: find.byType(AppMenuButton<String>),
+        matching: find.byType(Pressable),
+      ),
+    );
+    expect(size.width, greaterThanOrEqualTo(AppSpace.minTarget));
+    expect(size.height, greaterThanOrEqualTo(AppSpace.minTarget));
   }, variant: _platforms);
 
   testWidgets('choice section selects', (tester) async {

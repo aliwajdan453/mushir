@@ -9,6 +9,7 @@ import 'package:movies_app/core/design_system/components/app_sliver_page.dart';
 import 'package:movies_app/core/design_system/components/app_tab_bar.dart';
 import 'package:movies_app/core/design_system/components/app_top_bar.dart';
 import 'package:movies_app/core/design_system/foundations/app_icons.dart';
+import 'package:movies_app/core/design_system/foundations/app_space.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
 
 const _variant = TargetPlatformVariant({
@@ -272,6 +273,49 @@ void main() {
     expect(find.text('pushed'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: _variant);
+
+  testWidgets('bar controls sit on the page margin with a gap below', (
+    tester,
+  ) async {
+    const middle = ValueKey('middle');
+    const body = ValueKey('body');
+    await tester.pumpWidget(
+      _app(
+        const Scaffold(
+          appBar: AppTopBar(
+            middle: SizedBox(key: middle, width: double.infinity, height: 44),
+          ),
+          body: SizedBox.expand(key: body),
+        ),
+      ),
+    );
+    final width = tester.getSize(find.byType(Scaffold)).width;
+    final control = tester.getRect(find.byKey(middle));
+    expect(control.left, AppSpace.page);
+    expect(control.right, width - AppSpace.page);
+    expect(
+      tester.getRect(find.byKey(body)).top - control.bottom,
+      greaterThanOrEqualTo(AppSpace.s8),
+    );
+  }, variant: _variant);
+
+  testWidgets('trailing actions end on the page margin', (tester) async {
+    const action = ValueKey('action');
+    const box = SizedBox(key: action, width: 44, height: 44);
+    for (final page in [
+      const Scaffold(
+        appBar: AppTopBar(middle: Text('Model'), actions: [box]),
+      ),
+      const Scaffold(
+        body: AppSliverPage(title: 'Page', actions: [box], slivers: []),
+      ),
+    ]) {
+      await tester.pumpWidget(_app(page));
+      await tester.pumpAndSettle();
+      final width = tester.getSize(find.byType(Scaffold)).width;
+      expect(tester.getRect(find.byKey(action)).right, width - AppSpace.page);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('2x text scale at 375x667 does not overflow', (tester) async {
     useSmallScreen(tester);

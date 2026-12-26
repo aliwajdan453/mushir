@@ -7,6 +7,8 @@ import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
 import '../foundations/platform_widget.dart';
 
+const _nativeMiddleInset = 6.0;
+
 /// Bar for screens that do not scroll; use as `Scaffold.appBar`.
 class AppTopBar extends PlatformWidget implements PreferredSizeWidget {
   const AppTopBar({
@@ -23,39 +25,48 @@ class AppTopBar extends PlatformWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => Size.fromHeight(
     (defaultTargetPlatform == TargetPlatform.iOS ? 44 : kToolbarHeight) +
-        _topGap,
+        _gap * 2,
   );
 
-  // A control fills the bar's height, so it needs room under the status bar.
-  double get _topGap => middle == null ? 0 : AppSpace.s8;
+  // A control fills the bar's height, so it needs room above and below.
+  double get _gap => middle == null ? 0 : AppSpace.s8;
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     return MediaQuery(
-      data: media.copyWith(
-        padding: media.padding + EdgeInsets.only(top: _topGap),
+      data: media.copyWith(padding: media.padding + EdgeInsets.only(top: _gap)),
+      child: ColoredBox(
+        color: AppColors.canvas,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: _gap),
+          child: Builder(builder: super.build),
+        ),
       ),
-      child: Builder(builder: super.build),
     );
   }
 
   @override
-  Widget buildCupertino(BuildContext context) => CupertinoNavigationBar(
-    transitionBetweenRoutes: false,
-    border: null,
-    // The bar insets its middle by 8; this reaches the page margin.
-    middle: middle != null
-        ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12),
-            child: middle,
-          )
-        : title == null
-        ? null
-        : Text(title!),
-    trailing: actions.isEmpty
-        ? null
-        : Row(mainAxisSize: MainAxisSize.min, children: actions),
+  Widget buildCupertino(BuildContext context) => Padding(
+    // Moves the native 16 pt inset to the page margin.
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+    child: CupertinoNavigationBar(
+      transitionBetweenRoutes: false,
+      border: null,
+      middle: middle != null
+          ? Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.page - AppSpace.s4 - _nativeMiddleInset,
+              ),
+              child: middle,
+            )
+          : title == null
+          ? null
+          : Text(title!),
+      trailing: actions.isEmpty
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: actions),
+    ),
   );
 
   @override

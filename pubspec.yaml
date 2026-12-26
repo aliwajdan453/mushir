@@ -24,6 +24,12 @@ dependencies:
   sqlite3: ^3.9.4
   go_router: ^18.2.1
   flutter_cache_manager: ^3.6.0
+  flutter_edge_ai: ^2.9.3
+  flutter_edge_ai_litertlm: ^1.24.1
+  flutter_edge_ai_diagnostics: ^0.6.1
+  share_plus: ^13.3.1
+  file_picker: ^13.6.3
+  gpt_markdown: ^1.3.4
 
 dev_dependencies:
   flutter_test:

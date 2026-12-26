@@ -32,6 +32,9 @@ class Onboarding extends _$Onboarding {
     state = const AsyncData(true);
   }
 
+  /// The flag was written elsewhere (a backup import).
+  void markDone() => state = const AsyncData(true);
+
   /// Shows onboarding again; marks already made are kept.
   Future<void> reset() async {
     final repo = await ref.read(titleRepositoryProvider.future);
