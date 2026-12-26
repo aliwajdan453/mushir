@@ -17,7 +17,7 @@ them.
 - `app_colors.dart`: `AppColors`
 - `app_text.dart`: `AppText` (the type scale)
 - `app_space.dart`: `AppSpace` (4 pt grid, `minTarget`) and `AppRadius`
-- `app_motion.dart`: `AppMotion` (durations, curve)
+- `app_motion.dart`: `AppMotion` (durations, curves)
 - `app_springs.dart`: `AppSprings` (springs by response and damping, momentum
   projection, rubber band)
 - `app_icons.dart`: `AppIcons`, each icon with its Cupertino and Material glyph

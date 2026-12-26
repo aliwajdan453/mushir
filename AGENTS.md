@@ -7,8 +7,9 @@ Facts and hard rules for any agent working on Mushir. The workflow is in
 
 Mushir is an offline Flutter app (Android and iPhone only) that suggests movies and TV from
 what the user has watched. Riverpod 3 codegen, drift/SQLite, freezed, go_router,
-`material_ui`. No backend, accounts or localisation. The only network use is
-poster images from image.tmdb.org. The catalog is not in git; the app shows
+`material_ui`. No backend, accounts or localisation. Network use is poster
+images from image.tmdb.org and the model downloads a user starts from Ask AI
+(from huggingface.co). The catalog is not in git; the app shows
 "Could not set up your library" until one is packed (see
 [CATALOG.md](docs/architecture/CATALOG.md)).
 

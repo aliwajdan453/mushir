@@ -9,7 +9,9 @@ abstract final class AppMotion {
   static const shimmer = Duration(milliseconds: 1200);
   static const installReveal = Duration(milliseconds: 400);
   static const searchDebounce = Duration(milliseconds: 250);
+  static const thinkingSweep = Duration(milliseconds: 1800);
   static const curve = Curves.easeOutCubic;
+  static const overshoot = Curves.easeOutBack;
 
   static Duration of(BuildContext context, Duration d) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;

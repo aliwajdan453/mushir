@@ -9,6 +9,7 @@ import 'package:movies_app/core/design_system/components/app_sliver_page.dart';
 import 'package:movies_app/core/design_system/components/app_tab_bar.dart';
 import 'package:movies_app/core/design_system/components/app_top_bar.dart';
 import 'package:movies_app/core/design_system/foundations/app_icons.dart';
+import 'package:movies_app/core/design_system/foundations/app_space.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
 
 const _variant = TargetPlatformVariant({
@@ -204,6 +205,59 @@ void main() {
     expect(opacities(), everyElement(1.0));
   }, variant: _variant);
 
+  testWidgets('overlay status bar fade reverses the reveal', (tester) async {
+    useSmallScreen(tester);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    Future<void> pumpBar({required bool fade}) => tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Stack(
+            children: [
+              ListView(
+                controller: controller,
+                children: const [SizedBox(height: 3000)],
+              ),
+              AppOverlayBar(
+                scroll: controller,
+                revealOffset: 100,
+                title: 'Heat',
+                statusBarFade: fade,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final fadeFinder = find.descendant(
+      of: find.byType(AppOverlayBar),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).gradient != null,
+      ),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(of: fadeFinder, matching: find.byType(FadeTransition))
+              .first,
+        )
+        .opacity
+        .value;
+    await pumpBar(fade: false);
+    expect(fadeFinder, findsNothing);
+    await pumpBar(fade: true);
+    expect(opacity(), 1.0);
+    controller.jumpTo(116);
+    await tester.pump();
+    expect(opacity(), closeTo(0.5, 0.01));
+    controller.jumpTo(200);
+    await tester.pump();
+    expect(opacity(), 0.0);
+  }, variant: _variant);
+
   testWidgets('overlay back button pops the route', (tester) async {
     useSmallScreen(tester);
     final controller = ScrollController();
@@ -272,6 +326,49 @@ void main() {
     expect(find.text('pushed'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: _variant);
+
+  testWidgets('bar controls sit on the page margin with a gap below', (
+    tester,
+  ) async {
+    const middle = ValueKey('middle');
+    const body = ValueKey('body');
+    await tester.pumpWidget(
+      _app(
+        const Scaffold(
+          appBar: AppTopBar(
+            middle: SizedBox(key: middle, width: double.infinity, height: 44),
+          ),
+          body: SizedBox.expand(key: body),
+        ),
+      ),
+    );
+    final width = tester.getSize(find.byType(Scaffold)).width;
+    final control = tester.getRect(find.byKey(middle));
+    expect(control.left, AppSpace.page);
+    expect(control.right, width - AppSpace.page);
+    expect(
+      tester.getRect(find.byKey(body)).top - control.bottom,
+      greaterThanOrEqualTo(AppSpace.s8),
+    );
+  }, variant: _variant);
+
+  testWidgets('trailing actions end on the page margin', (tester) async {
+    const action = ValueKey('action');
+    const box = SizedBox(key: action, width: 44, height: 44);
+    for (final page in [
+      const Scaffold(
+        appBar: AppTopBar(middle: Text('Model'), actions: [box]),
+      ),
+      const Scaffold(
+        body: AppSliverPage(title: 'Page', actions: [box], slivers: []),
+      ),
+    ]) {
+      await tester.pumpWidget(_app(page));
+      await tester.pumpAndSettle();
+      final width = tester.getSize(find.byType(Scaffold)).width;
+      expect(tester.getRect(find.byKey(action)).right, width - AppSpace.page);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('2x text scale at 375x667 does not overflow', (tester) async {
     useSmallScreen(tester);

@@ -110,7 +110,8 @@ User data is in a separate file, `movies.sqlite` in the documents directory
 (`AppDatabase`, tables `user_marks` and `app_state`). The catalog is in the
 application support directory. A new catalog version replaces only
 `catalog.db`. Marks refer to titles by `(title_id, type)`, so they keep working
-as long as ids stay stable.
+as long as ids stay stable. A delete and reinstall erases user data; the
+manual export and import in `lib/shared/backup/` is the way to keep it.
 
 The app never writes to the catalog. The bundled SQLite does not enable URI
 filenames, so a read-only attach is not used; the rule is by convention.

@@ -77,7 +77,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
   // Hero flights are collected right after a pop, so the poster flag must be current.
   void _syncScroll() {
     final offset = _scroll.hasClients ? _scroll.offset : 0.0;
-    _overArtwork.value = offset <= _backdropHeight() - AppSpace.s24;
+    _overArtwork.value = offset <= _revealOffset() + AppSpace.s16;
     _posterVisible.value = offset < _posterBottom();
   }
 
@@ -143,6 +143,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                   revealOffset: _revealOffset(),
                   title: title?.title ?? '',
                   actions: _actions(title),
+                  statusBarFade: title != null,
                 ),
               ),
             ],

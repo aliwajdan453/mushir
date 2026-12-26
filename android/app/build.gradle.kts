@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mushir.app"
-        minSdk = flutter.minSdkVersion
+        minSdk = 30
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

@@ -144,6 +144,7 @@ class _CupertinoTitleBar extends StatelessWidget {
     middle: Text(title),
     alwaysShowMiddle: false,
     transitionBetweenRoutes: false,
+    padding: const EdgeInsetsDirectional.only(end: AppSpace.page),
     stretch: true,
     border: hasPinned
         ? null

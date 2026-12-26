@@ -10,10 +10,14 @@ import '../foundations/platform_widget.dart';
 
 var _alertOpen = false;
 
-/// Reports a failure: snackbar on Android, one native alert at a time on iOS.
-void showAppMessage(BuildContext context, String message) {
+/// Snackbar on Android, one native alert at a time on iOS. Buzzes on a failure.
+void showAppMessage(
+  BuildContext context,
+  String message, {
+  bool failure = true,
+}) {
   if (!context.isCupertino) {
-    unawaited(HapticFeedback.errorNotification());
+    if (failure) unawaited(HapticFeedback.errorNotification());
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -27,7 +31,7 @@ void showAppMessage(BuildContext context, String message) {
   }
   if (_alertOpen) return;
   _alertOpen = true;
-  unawaited(HapticFeedback.errorNotification());
+  if (failure) unawaited(HapticFeedback.errorNotification());
   showCupertinoDialog<void>(
     context: context,
     builder: (_) => _MessageAlert(message: message),

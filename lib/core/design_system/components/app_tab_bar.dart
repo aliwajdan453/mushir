@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
 import '../foundations/app_icons.dart';
+import '../foundations/app_space.dart';
 import '../foundations/platform_widget.dart';
 
 class AppTab {
@@ -46,6 +47,8 @@ class AppTabBar extends PlatformWidget {
     activeColor: AppColors.ink,
     inactiveColor: AppColors.textSecondary,
     iconSize: 26,
+    // Items sit at the bottom, so extra height becomes top padding.
+    height: AppSpace.s48 + AppSpace.s8,
     border: const Border(
       top: BorderSide(color: AppColors.hairline, width: 0.5),
     ),

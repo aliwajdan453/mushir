@@ -16,6 +16,8 @@ class AppTextArea extends PlatformWidget {
     this.minLines = 2,
     this.maxLines = 4,
     this.maxLength,
+    this.placeholder,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -23,6 +25,8 @@ class AppTextArea extends PlatformWidget {
   final int minLines;
   final int maxLines;
   final int? maxLength;
+  final String? placeholder;
+  final bool enabled;
 
   static const _padding = EdgeInsets.all(AppSpace.s12);
 
@@ -35,6 +39,9 @@ class AppTextArea extends PlatformWidget {
       label: semanticLabel,
       child: CupertinoTextField(
         controller: controller,
+        enabled: enabled,
+        placeholder: placeholder,
+        placeholderStyle: AppText.body.copyWith(color: AppColors.textSecondary),
         minLines: minLines,
         maxLines: maxLines,
         inputFormatters: _formatters,
@@ -57,6 +64,7 @@ class AppTextArea extends PlatformWidget {
       label: semanticLabel,
       child: TextField(
         controller: controller,
+        enabled: enabled,
         minLines: minLines,
         maxLines: maxLines,
         maxLength: maxLength,
@@ -68,6 +76,8 @@ class AppTextArea extends PlatformWidget {
           filled: true,
           fillColor: AppColors.fill,
           counterText: '',
+          hintText: placeholder,
+          hintStyle: AppText.body.copyWith(color: AppColors.textSecondary),
           contentPadding: _padding,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.control),

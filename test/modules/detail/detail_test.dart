@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -320,6 +321,23 @@ void main() {
       expect(opacity(), 1);
     },
   );
+
+  testWidgets('status bar icons are light over artwork, dark after reveal', (
+    tester,
+  ) async {
+    useSurface(tester, size: const Size(375, 360));
+    await tester.pumpWidget(detail(title: fakeTitle(7)));
+    await tester.pumpAndSettle();
+    SystemUiOverlayStyle style() => tester
+        .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+        )
+        .value;
+    expect(style(), SystemUiOverlayStyle.light);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(style(), SystemUiOverlayStyle.dark);
+  });
 
   testWidgets('back button pops the page', variant: _platforms, (tester) async {
     useSurface(tester);

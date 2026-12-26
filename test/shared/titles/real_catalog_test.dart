@@ -5,7 +5,11 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:movies_app/core/database/app_database.dart';
+import 'package:movies_app/modules/ask_ai/models/ask_ai_prompt.dart';
+import 'package:movies_app/modules/ask_ai/models/ask_filters.dart';
+import 'package:movies_app/modules/ask_ai/repo/candidate_finder.dart';
 import 'package:movies_app/shared/titles/models/browse_query.dart';
+import 'package:movies_app/shared/titles/models/title_match.dart';
 import 'package:movies_app/shared/titles/repo/title_repository.dart';
 
 void main() {
@@ -132,5 +136,107 @@ void main() {
       'picks $picks ms (${movies.length} movies, ${shows.length} shows)',
     );
     expect(pop + rel + one + picks, lessThan(100));
+  });
+
+  test('a reply of ten titles resolves in one query', () async {
+    const asked = [
+      ('The Odyssey', 2026),
+      ('Heat', 1995),
+      ('Proxies', 2026),
+      ('Conversations with a Killer', 2022),
+      ('Dune: Part Two', 2024),
+      ('The Matrix', 2016),
+      ('Jurassic World', 2022),
+      ('Love', null),
+      ('Fast & Furious', 2009),
+      ('Shōgun', 2024),
+    ];
+    final queries = [
+      for (final (title, year) in asked)
+        TitleMatchQuery(key: title, title: title, year: year),
+    ];
+    final ms = await timeMs(() => repo.matchTitles(queries));
+    final found = await repo.matchTitles(queries, preferType: 'movie');
+    // ignore: avoid_print
+    print(
+      'TIME matchTitles: $ms ms, found '
+      '${found.map((k, v) => MapEntry(k, '${v.title} ${v.year}'))}',
+    );
+    expect(ms, lessThan(50));
+  });
+
+  test('suggestion candidates with 300 marks', () async {
+    final top = await repo.browse(const BrowseQuery(type: 'movie'), limit: 300);
+    for (final t in top) {
+      await repo.setRating(t.id, t.type, 5);
+    }
+    final finder = CandidateFinder(repo);
+    final cases = {
+      'movies, no filter': (AskKind.movie, AskFilters.none),
+      'any kind': (AskKind.any, AskFilters.none),
+      'scary 90s': (AskKind.movie, parseAskFilters('scary 90s')),
+      'drama + crime korean': (
+        AskKind.movie,
+        parseAskFilters('korean crime drama from 2010'),
+      ),
+      'rare: short western ja': (
+        AskKind.movie,
+        parseAskFilters('short Japanese western before 1970'),
+      ),
+      'tv comedy': (AskKind.tv, parseAskFilters('funny')),
+      'like Heat': (AskKind.movie, parseAskFilters('movies like Heat')),
+    };
+    for (final e in cases.entries) {
+      final (kind, filters) = e.value;
+      List<Object> found = const [];
+      final ms = await timeMs(() async {
+        found = await finder.find(
+          kind: kind,
+          filters: filters,
+          suggested: const {},
+          seed: 1,
+        );
+        return found;
+      });
+      // ignore: avoid_print
+      print('TIME candidates ${e.key}: $ms ms, ${found.length} titles');
+      expect(ms, lessThan(100), reason: e.key);
+    }
+  });
+
+  test('like X offers only related titles', () async {
+    final finder = CandidateFinder(repo);
+    Future<List<String>> offer(String text, String kind) async {
+      final filters = parseAskFilters(text);
+      var titles = <String>[];
+      final ms = await timeMs(() async {
+        final found = await finder.find(
+          kind: kind,
+          filters: filters,
+          suggested: const {},
+          seed: 1,
+        );
+        titles = [for (final t in found) '${t.title} (${t.year})'];
+        return found;
+      });
+      // ignore: avoid_print
+      print('TIME "$text": $ms ms, ${titles.length} titles: $titles');
+      expect(ms, lessThan(100));
+      return titles;
+    }
+
+    final dark = await offer('Any good series like Dark?', AskKind.tv);
+    expect(dark.any((t) => t.startsWith('Bodies')), isTrue);
+    expect(dark.any((t) => t.startsWith('Twin Peaks')), isTrue);
+    for (final banned in [
+      'Doraemon',
+      'Sesame Street',
+      'Saturday Night Live',
+      'The Simpsons',
+    ]) {
+      expect(dark.any((t) => t.startsWith(banned)), isFalse, reason: banned);
+    }
+    expect(dark.length, lessThanOrEqualTo(30));
+    await offer('movies like Inception', AskKind.movie);
   });
 }
