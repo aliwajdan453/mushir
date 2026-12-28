@@ -92,11 +92,14 @@ class MatchRow<T> {
 const _dominantVotes = 10;
 
 /// The one row [query] stands for, or null. Never a guess: a title with the
-/// wrong year only counts when nothing else of the kind competes.
+/// wrong year only counts when nothing else of the kind competes. With
+/// [mostVoted] and no year, a shared name picks the most voted title, of
+/// [preferType] when one exists.
 MatchRow<T>? pickTitleMatch<T>(
   TitleMatchQuery query,
   Iterable<MatchRow<T>> rows, {
   String? preferType,
+  bool mostVoted = false,
 }) {
   final wanted = normalizeTitle(query.title);
   if (wanted.isEmpty) return null;
@@ -109,6 +112,14 @@ MatchRow<T>? pickTitleMatch<T>(
   ];
   if (named.isEmpty) return null;
   final year = query.year;
+  if (mostVoted && year == null) {
+    final ofKind = [
+      for (final row in named)
+        if (row.type == preferType) row,
+    ];
+    final pool = ofKind.isEmpty ? named : ofKind;
+    return pool.reduce((a, b) => b.votes > a.votes ? b : a);
+  }
   if (year == null) {
     if (named.length == 1) return named.single;
     final ofKind = [

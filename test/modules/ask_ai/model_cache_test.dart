@@ -22,4 +22,32 @@ void main() {
       ..sort();
     expect(left, ['a.litertlm', 'b.litertlm_1_2.xnnpack_cache', 'catalog.db']);
   });
+
+  group('removeRetiredModels', () {
+    test('removes only installed files', () async {
+      final removed = <String>[];
+      await removeRetiredModels(
+        files: ['a', 'b'],
+        isInstalled: (file) async => file == 'b',
+        remove: (file) async => removed.add(file),
+      );
+      expect(removed, ['b']);
+    });
+
+    test('a failure is skipped and does not stop the next file', () async {
+      final removed = <String>[];
+      await removeRetiredModels(
+        files: ['a', 'b', 'c'],
+        isInstalled: (file) async {
+          if (file == 'a') throw StateError('native');
+          return true;
+        },
+        remove: (file) async {
+          if (file == 'b') throw StateError('busy');
+          removed.add(file);
+        },
+      );
+      expect(removed, ['c']);
+    });
+  });
 }

@@ -130,4 +130,178 @@ void main() {
       expect(f.excluded, ['war']);
     },
   );
+
+  test('maximum length in minutes and hours', () {
+    expect(parse('under 90 minutes').maxRuntime, 90);
+    expect(parse('less than 2 hours').maxRuntime, 120);
+    expect(parse('under an hour and a half').maxRuntime, 90);
+    expect(parse('max 100 min').maxRuntime, 100);
+    expect(parse('under 1.5 hours').maxRuntime, 90);
+    expect(parse('under an hour').maxRuntime, 60);
+    expect(parse('a short movie under 80 minutes').maxRuntime, 80);
+    expect(parse('under 2020').maxRuntime, isNull);
+  });
+
+  test('with, starring and by name a person; filler does not', () {
+    expect(parse('movies with Tom Hanks').person, 'Tom Hanks');
+    expect(
+      parse('something starring Tom Hanks and Meg Ryan').person,
+      'Tom Hanks',
+    );
+    expect(parse('starring tom hanks').person, 'tom hanks');
+    expect(
+      parse('films directed by christopher nolan').person,
+      'christopher nolan',
+    );
+    expect(parse('Directed by Nolan, please').person, 'Nolan');
+    expect(
+      parse('a thriller by Christopher Nolan').person,
+      'Christopher Nolan',
+    );
+    expect(parse('Best Christopher Nolan movies').person, 'Christopher Nolan');
+    expect(parse('best Tom Hanks films').person, 'Tom Hanks');
+    expect(parse('Suggest Tom Hanks movies').person, 'Tom Hanks');
+    expect(parse('Best Marvel movies').person, 'Marvel');
+    expect(
+      parse('Jean-Claude Van Damme movies').person,
+      'Jean-Claude Van Damme',
+    );
+    for (final filler in [
+      'something with a twist ending',
+      'a movie to watch with my parents',
+      'movies with Netflix vibes',
+      'a show by the sea',
+      'Best Korean movies',
+      'Recommend Horror Movies',
+      'Suggest Some Movies',
+      'movies with Korean Actors',
+      'starring in comedies',
+    ]) {
+      expect(parse(filler).person, isNull, reason: filler);
+    }
+    expect(parse('movies with Tom Hanks').genres, isEmpty);
+  });
+
+  test('a person and a liked title in one request', () {
+    final f = parse('movies like Heat with Al Pacino');
+    expect(f.like, 'Heat');
+    expect(f.person, 'Al Pacino');
+  });
+
+  test('lowercase "the" is part of a liked title, filler is not', () {
+    expect(parse('movies like the godfather').like, 'the godfather');
+    expect(parse('shows like the office').like, 'the office');
+    expect(parse('something like the one you gave me').like, isNull);
+    expect(parse('like the other one').like, isNull);
+    expect(parse('like the').like, isNull);
+    expect(parse('I like comedies').like, isNull);
+  });
+
+  test('titles with in, from, with, and, for keep their words', () {
+    expect(
+      parse('movies like Lost in Translation').like,
+      'Lost in Translation',
+    );
+    expect(
+      parse('movies like Escape from New York').like,
+      'Escape from New York',
+    );
+    expect(parse('like Beauty and the Beast').like, 'Beauty and the Beast');
+    expect(parse('movies like Dances with Wolves').like, 'Dances with Wolves');
+    expect(parse('Shows like Breaking Bad but funnier').like, 'Breaking Bad');
+    final dated = parse('movies like Heat from the 90s');
+    expect(dated.like, 'Heat');
+    expect(dated.yearFrom, 1990);
+    expect(dated.yearTo, 1999);
+  });
+
+  test('words of the liked title are no filters', () {
+    final f = parse('Shows like Modern Family');
+    expect(f.like, 'Modern Family');
+    expect(f.genres, isEmpty);
+    expect(f.yearFrom, isNull);
+    expect(parse('movies like Scary Movie').genres, isEmpty);
+    expect(parse('movies like Heat but funny').genres, ['comedy']);
+    expect(parse('movies like Old Boy, Korean').language, 'ko');
+  });
+
+  test('shows without a TMDB genre ask by keywords', () {
+    final horror = parse('scary TV shows').queryFor('tv');
+    expect(horror.genreGroups, isEmpty);
+    expect(
+      horror.keywords,
+      containsAll(['horror', 'supernatural', 'ghost', 'haunted', 'vampire']),
+    );
+    expect(parse('scary movies').queryFor('movie').keywords, isEmpty);
+    expect(parse('scary movies').queryFor('movie').genreGroups, [
+      [27],
+    ]);
+    expect(
+      parse('thriller series').queryFor('tv').keywords,
+      contains('thriller'),
+    );
+    expect(
+      parse('romantic shows').queryFor('tv').keywords,
+      contains('romance'),
+    );
+    expect(
+      parse('history series').queryFor('tv').keywords,
+      contains('history'),
+    );
+    expect(parse('funny shows').queryFor('tv').keywords, isEmpty);
+  });
+
+  test('romantic comedies from the 90s', () {
+    final f = parse('Suggest 5 romantic comedies from the 90s');
+    expect(f.genres, ['romance', 'comedy']);
+    expect(f.yearFrom, 1990);
+    expect(parse('romcoms').genres, ['comedy', 'romance']);
+  });
+
+  test('person and keywords take part in empty, relax and follow-ups', () {
+    expect(const AskFilters(person: 'X').isEmpty, isFalse);
+    expect(const AskFilters(keywords: ['ghost']).isEmpty, isFalse);
+    var f = const AskFilters(
+      person: 'Tom Hanks',
+      keywords: ['ghost'],
+      maxRuntime: 90,
+      yearFrom: 2000,
+      language: 'ko',
+      genres: ['drama', 'crime'],
+      excluded: ['war'],
+    );
+    final labels = <String>[];
+    while (true) {
+      final step = f.relaxStep();
+      if (step == null) break;
+      labels.add(step.label);
+      f = step.filters;
+    }
+    expect(labels, ['keywords', 'length', 'year', 'language', 'second genre']);
+    expect(f.person, 'Tom Hanks');
+    expect(f.excluded, ['war']);
+    expect(f.relaxed(), isNull);
+    final over = const AskFilters(keywords: ['b'])
+        .over(const AskFilters(person: 'Al', keywords: ['a']));
+    expect(over.person, 'Al');
+    expect(over.keywords, ['a', 'b']);
+    final q = const AskFilters(person: 'Al', keywords: ['a']).queryFor('movie');
+    expect(q.person, 'Al');
+    expect(q.keywords, ['a']);
+    expect(const AskFilters(person: 'Al').withoutPerson().person, isNull);
+  });
+
+  test('genre and language names are public', () {
+    expect(askGenreNames, containsAll(['horror', 'scifi', 'comedy']));
+    expect(askLanguageNames, containsAll(['korean', 'hindi']));
+    expect(askLanguageCode('Korean'), 'ko');
+    expect(askLanguageCode('klingon'), isNull);
+  });
+
+  test('capital It ending the phrase is a title, lower case is filler', () {
+    expect(parse('Movies like It').like, 'It');
+    expect(parse('movies like It?').like, 'It');
+    expect(parse('movies like it').like, isNull);
+    expect(parse('shows like it but funnier').like, isNull);
+  });
 }

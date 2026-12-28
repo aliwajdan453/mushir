@@ -11,16 +11,14 @@ import '../../../core/database/ai_sessions_database.dart';
 import '../../../core/device/device_info.dart';
 import '../../../core/device/device_info_provider.dart';
 import '../../../core/device/network_info_provider.dart';
-import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/providers/title_repository_provider.dart';
+import '../models/ai_action.dart';
 import '../models/ask_ai_prompt.dart';
 import '../models/ask_ai_state.dart';
-import '../models/ask_filters.dart';
-import '../models/candidate_match.dart';
 import '../models/chat_message.dart';
 import '../models/llm_types.dart';
 import '../models/model_fit.dart';
-import '../models/reply_parts.dart';
+import '../models/reply_parts.dart' show suggestionSummary;
 import '../models/reply_stats.dart';
 import '../models/session_stats.dart';
 import '../models/session_uid.dart';
@@ -29,15 +27,15 @@ import '../models/title_ref.dart';
 import '../providers/ai_session_providers.dart';
 import '../providers/llm_runtime_provider.dart';
 import '../repo/ai_session_repository.dart';
-import '../repo/candidate_finder.dart';
+import '../repo/ask_ai_tools.dart';
 import '../repo/llm_runtime.dart';
 import '../repo/model_installer.dart';
 import 'ask_ai_live.dart';
+import 'turn_run.dart';
 
 part '../../../generated/modules/ask_ai/view_models/ask_ai.g.dart';
 
 const _memorySampleEvery = Duration(seconds: 1);
-const _rateEvery = Duration(milliseconds: 300);
 
 typedef _Template = ({
   LlmModelInfo info,
@@ -67,17 +65,12 @@ class AskAi extends _$AskAi {
   Future<void>? _replyWork;
   Future<int?>? _sessionRow;
   _Template? _template;
-  // Cancelled by stop, unload and release.
-  // ignore: cancel_subscriptions
-  StreamSubscription<String>? _subscription;
-  Completer<void>? _replyDone;
+  TurnRun? _turn;
+  AskAiToolbox? _toolbox;
   var _chatStarted = false;
   var _chatSeed = 0;
   String? _lastKind;
   var _afterSuggestion = false;
-  var _filters = AskFilters.none;
-  // Titles the replies of this chat already named, so they are not offered again.
-  final _suggested = <TitleKey>{};
 
   @override
   AskAiState build() {
@@ -87,6 +80,7 @@ class AskAi extends _$AskAi {
     ref
       ..listen(askAiReplyProvider, (_, _) {})
       ..listen(askAiRateProvider, (_, _) {})
+      ..listen(askAiActionsProvider, (_, _) {})
       ..onDispose(_release);
     final modelId = recommendedModelId(_runtime.models, null);
     return AskAiState(
@@ -230,6 +224,8 @@ class AskAi extends _$AskAi {
       downloadPercent: 0,
       loadedBackend: null,
       memoryAfterLoad: null,
+      contextUsed: null,
+      contextWindow: null,
     );
     LlmSession? loaded;
     try {
@@ -343,10 +339,10 @@ class AskAi extends _$AskAi {
     _chatStarted = false;
     _lastKind = null;
     _afterSuggestion = false;
-    _filters = AskFilters.none;
-    _suggested.clear();
+    _toolbox = null;
     if (ref.mounted) {
       ref.read(askAiReplyProvider.notifier).write('');
+      ref.read(askAiActionsProvider.notifier).write(const []);
       ref.read(askAiRateProvider.notifier).write(null);
     }
   }
@@ -552,13 +548,7 @@ class AskAi extends _$AskAi {
     await unload();
   }
 
-  Future<void> _haltReply() async {
-    final subscription = _subscription;
-    _subscription = null;
-    await subscription?.cancel();
-    final done = _replyDone;
-    if (done != null && !done.isCompleted) done.complete();
-  }
+  Future<void> _haltReply() async => _turn?.halt();
 
   Future<void> stop() async {
     if (!state.canStop) return;
@@ -572,7 +562,11 @@ class AskAi extends _$AskAi {
     if (!state.canUnload) return;
     _epoch++;
     final hadModel = _session != null || state.phase == AskAiPhase.loading;
-    state = state.copyWith(phase: AskAiPhase.unloading);
+    state = state.copyWith(
+      phase: AskAiPhase.unloading,
+      contextUsed: null,
+      contextWindow: null,
+    );
     _installer.cancel();
     final session = _session;
     _session = null;
@@ -632,6 +626,8 @@ class AskAi extends _$AskAi {
       messages: const [],
       chatFull: false,
       sessionId: null,
+      contextUsed: null,
+      contextWindow: null,
     );
     try {
       await session?.endChat();
@@ -662,36 +658,15 @@ class AskAi extends _$AskAi {
     return send(request);
   }
 
-  /// The titles offered for [request]; none when the library cannot be read.
-  Future<List<TitleView>> _offer(String request, String kind) async {
+  Future<AskAiToolbox?> _toolboxFor() async {
+    final cached = _toolbox;
+    if (cached != null) return cached;
     try {
       final repo = await ref.read(titleRepositoryProvider.future);
-      final asked = parseAskFilters(request);
-      _filters = _afterSuggestion && isFollowUpRequest(request)
-          ? asked.over(_filters)
-          : asked;
-      return await CandidateFinder(repo).find(
-        kind: kind,
-        filters: _filters,
-        suggested: _suggested,
-        seed: _chatSeed + state.messages.length,
-      );
+      return _toolbox ??= AskAiToolbox(repo);
     } catch (error) {
-      debugPrint('Ask AI could not pick titles to offer: $error');
-      return const <TitleView>[];
-    }
-  }
-
-  Future<List<TitleRef>> _offerRefs(String request, String kind) async => [
-    for (final t in await _offer(request, kind))
-      TitleRef(id: t.id, type: t.type, title: t.title, year: t.year),
-  ];
-
-  void _noteSuggested(String reply, List<TitleRef> offered) {
-    for (final part in splitReply(reply)) {
-      if (part is! ReplyEntry) continue;
-      final match = mapToCandidate(part.title, offered);
-      if (match != null) _suggested.add((id: match.id, type: match.type));
+      debugPrint('Ask AI could not open the catalog: $error');
+      return null;
     }
   }
 
@@ -702,6 +677,8 @@ class AskAi extends _$AskAi {
     _stopped = false;
     final live = ref.read(askAiReplyProvider.notifier)..write('');
     final rate = ref.read(askAiRateProvider.notifier);
+    final liveActions = ref.read(askAiActionsProvider.notifier)
+      ..write(const []);
     final detected = askKindOf(request);
     final kind = detected == AskKind.any ? _lastKind ?? AskKind.any : detected;
     _lastKind = kind;
@@ -717,18 +694,15 @@ class AskAi extends _$AskAi {
         ),
       ],
     );
-    final clock = Stopwatch();
-    final reply = StringBuffer();
-    Duration? firstToken;
-    Duration? lastRate;
-    var chunks = 0;
+    bool alive() => _current(epoch) && serial == _chatSerial;
+    TurnRun? run;
+    AskAiToolbox? box;
     int? peak;
     int? turnId;
     var flushed = 0;
     var status = TurnStatus.stopped;
     String? failure;
     Timer? sampler;
-    var offered = const <TitleRef>[];
     try {
       final first = !_chatStarted;
       if (first) {
@@ -736,32 +710,49 @@ class AskAi extends _$AskAi {
         await session.startChat(
           systemInstruction: askAiInstruction,
           randomSeed: _chatSeed,
+          tools: askAiTools,
         );
         _chatStarted = true;
         if (!_current(epoch) || _stopped) return;
       }
-      final suggestion = isSuggestionRequest(
+      final asks = isSuggestionRequest(
         request,
         afterSuggestion: _afterSuggestion,
       );
-      if (suggestion) {
-        offered = await _offerRefs(request, kind);
-        if (!_current(epoch) || _stopped) return;
-        _setOffered(offered);
-      }
+      final followUp = _afterSuggestion && isFollowUpRequest(request);
+      final tools = box = await _toolboxFor();
+      if (!_current(epoch) || _stopped) return;
+      tools
+        ?..beginTurn(
+          request: request,
+          kind: kind,
+          limit: _template?.info.titleLimit ?? 30,
+          readsTaste: _template?.info.readsTaste ?? false,
+          followUp: followUp,
+        )
+        ..onActions = (actions) {
+          if (alive()) liveActions.write(actions);
+        }
+        ..onOffered = (offered) {
+          if (alive()) _setOffered(offered);
+        };
+      // "I can't stand gore" alone is a statement, not a request.
+      final suggestion = asks && !(tools?.dislikeOnly ?? false);
       _afterSuggestion = suggestion;
-      final message = buildAskAiMessage(
-        request,
-        kind: kind,
-        suggestion: suggestion,
-        candidates: offered,
+      final turn = run = _turn = TurnRun(
+        session: session,
+        live: live,
+        rate: rate,
+        alive: alive,
+        // A suggestion without a search is replaced, so it is not shown.
+        hold: suggestion && tools != null,
+        giveUp: () => tools?.giveUp ?? false,
+        onToolCall: (name, args) =>
+            tools?.call(name, args) ??
+            Future.value({'error': 'The catalog is not available.'}),
       );
-      turnId = await _insertTurn(
-        request: request,
-        prompt: first ? '$askAiInstruction\n\n$message' : message,
-        kind: kind,
-        titles: [for (final c in offered) c.toJson()],
-      );
+      final prompt = first ? '${session.chatInstruction}\n\n$request' : request;
+      turnId = await _insertTurn(request: request, prompt: prompt, kind: kind);
       if (!_current(epoch) || _stopped) return;
       Future<void> sample() async {
         final bytes = await _runtime.memoryFootprint();
@@ -773,9 +764,9 @@ class AskAi extends _$AskAi {
       sampler = Timer.periodic(_memorySampleEvery, (_) {
         unawaited(sample());
         // Keeps the partial reply if the app is killed mid-reply.
-        if (row != null && reply.length != flushed) {
-          flushed = reply.length;
-          final text = reply.toString();
+        if (row != null && turn.reply.length != flushed) {
+          flushed = turn.reply.length;
+          final text = turn.text;
           unawaited(
             _save(
               (repo) =>
@@ -784,40 +775,35 @@ class AskAi extends _$AskAi {
           );
         }
       });
-      clock.start();
-      final done = _replyDone = Completer<void>();
-      _subscription = session
-          .send(
-            message,
-            remember: suggestion ? request : null,
-            rememberReply: suggestion ? suggestionSummary : null,
-          )
-          .listen(
-            (chunk) {
-              chunks++;
-              firstToken ??= clock.elapsed;
-              reply.write(chunk);
-              if (!_current(epoch)) return;
-              live.write(reply.toString());
-              final now = clock.elapsed;
-              if (lastRate != null && now - lastRate! < _rateEvery) return;
-              final speed = ReplyStats.decodeRate(
-                tokens: chunks,
-                decode: now - firstToken!,
-              );
-              if (speed == null) return;
-              lastRate = now;
-              rate.write(RateReading(speed, approximate: true));
-            },
-            onError: (Object error) {
-              if (!done.isCompleted) done.completeError(error);
-            },
-            onDone: () {
-              if (!done.isCompleted) done.complete();
-            },
-            cancelOnError: true,
-          );
-      await done.future;
+      turn.clock.start();
+      await turn.pass(request, rememberReply: suggestionSummary);
+      final running = _current(epoch) && !_stopped;
+      final unsearched =
+          suggestion && tools != null && !tools.searchResolved && running;
+      if (running && tools != null && !unsearched && suggestion) {
+        await _askAgain(
+          turn: turn,
+          tools: tools,
+          session: session,
+          request: request,
+          kind: kind,
+          turnId: turnId,
+          first: first,
+          epoch: epoch,
+        );
+      }
+      if (unsearched) {
+        await _searchInstead(
+          turn: turn,
+          tools: tools,
+          session: session,
+          request: request,
+          kind: kind,
+          turnId: turnId,
+          first: first,
+          epoch: epoch,
+        );
+      }
       status = _stopped || !_current(epoch)
           ? TurnStatus.stopped
           : TurnStatus.complete;
@@ -831,41 +817,155 @@ class AskAi extends _$AskAi {
       if (_current(epoch)) unawaited(HapticFeedback.heavyImpact());
     } finally {
       sampler?.cancel();
-      if (chunks > 0) _noteSuggested(reply.toString(), offered);
-      _subscription = null;
-      _replyDone = null;
-      final stats = chunks == 0
-          ? null
-          : ReplyStats.measure(
-              timeToFirstToken: firstToken,
-              total: clock.elapsed,
-              chunks: chunks,
-              reportedTokens: session.lastOutputTokens,
-            );
+      _turn = null;
+      // A call still running is failed, and its late result is ignored.
+      box?.cancel();
+      final text = run?.text ?? '';
+      if (text.isNotEmpty) box?.noteSuggested(text);
+      final stats = run?.clock.stats(reportedTokens: run.outputTokens);
+      final actions = box?.actions ?? const <AiAction>[];
+      final offered = box?.offered ?? const <TitleRef>[];
+      final used = status == TurnStatus.complete && alive()
+          ? await _contextUsed(session, run)
+          : null;
       if (turnId != null) {
         await _finishTurn(
           turnId,
           status: status,
           error: failure,
-          reply: reply.toString(),
+          reply: text,
           stats: stats,
-          inputTokens: session.lastInputTokens,
-          duration: clock.elapsed,
+          inputTokens: run?.inputTokens,
+          duration: run?.clock.elapsed ?? Duration.zero,
           peak: peak,
+          actions: actions,
+          offered: offered,
         );
       }
       _showReply(
         serial: serial,
         epoch: epoch,
         status: status,
-        text: reply.toString(),
+        text: text,
         kind: kind,
         offered: offered,
+        actions: actions,
         stats: stats,
+        approximateRate: run?.clock.approximate ?? false,
+        limitHit: run?.limitHit ?? false,
+        contextUsed: used,
+        contextWindow: session.contextTokens,
         rate: rate,
         live: live,
+        liveActions: liveActions,
       );
     }
+  }
+
+  /// The model did not search for a suggestion: drop its reply, search with
+  /// the word rules and have it choose from the result.
+  Future<void> _searchInstead({
+    required TurnRun turn,
+    required AskAiToolbox tools,
+    required LlmSession session,
+    required String request,
+    required String kind,
+    required int? turnId,
+    required bool first,
+    required int epoch,
+  }) async {
+    final found = await tools.searchForApp();
+    final stale = !_current(epoch) || _stopped;
+    if (found == null && !stale) return;
+    turn.discard();
+    session.forgetLastExchange();
+    if (stale) return;
+    final message = buildAskAiMessage(
+      request,
+      kind: kind,
+      suggestion: true,
+      found: found,
+    );
+    await _askWith(
+      turn: turn,
+      session: session,
+      request: request,
+      message: message,
+      turnId: turnId,
+      first: first,
+      epoch: epoch,
+    );
+  }
+
+  /// The reply was empty or named titles that were not on the list: ask once
+  /// more with the list alone.
+  Future<void> _askAgain({
+    required TurnRun turn,
+    required AskAiToolbox tools,
+    required LlmSession session,
+    required String request,
+    required String kind,
+    required int? turnId,
+    required bool first,
+    required int epoch,
+  }) async {
+    final found = tools.titlesOnly;
+    final reason = tools.retryReason(turn.text);
+    if (found == null || reason == null) return;
+    turn.discard();
+    session.forgetLastExchange();
+    tools.noteRetry(reason);
+    await _askWith(
+      turn: turn,
+      session: session,
+      request: request,
+      message: buildAskAiMessage(
+        request,
+        kind: kind,
+        suggestion: true,
+        found: found,
+      ),
+      turnId: turnId,
+      first: first,
+      epoch: epoch,
+    );
+  }
+
+  /// One more pass with [message] in place of the dropped reply.
+  Future<void> _askWith({
+    required TurnRun turn,
+    required LlmSession session,
+    required String request,
+    required String message,
+    required int? turnId,
+    required bool first,
+    required int epoch,
+  }) async {
+    if (turnId != null) {
+      final text = first ? '${session.chatInstruction}\n\n$message' : message;
+      await _save(
+        (repo) =>
+            repo.updateTurn(turnId, AiTurnsCompanion(prompt: Value(text))),
+      );
+    }
+    if (!_current(epoch) || _stopped) return;
+    turn.hold = false;
+    await turn.pass(
+      message,
+      remember: request,
+      rememberReply: suggestionSummary,
+    );
+  }
+
+  /// Tokens the context holds: the engine's count, else this turn's tokens.
+  Future<int?> _contextUsed(LlmSession session, TurnRun? run) async {
+    final counted = await session.contextUsed();
+    if (counted != null) return counted;
+    final input = run?.inputTokens;
+    final output = run?.outputTokens;
+    return input == null && output == null
+        ? null
+        : (input ?? 0) + (output ?? 0);
   }
 
   void _showReply({
@@ -875,14 +975,22 @@ class AskAi extends _$AskAi {
     required String text,
     required String kind,
     required List<TitleRef> offered,
+    required List<AiAction> actions,
     required ReplyStats? stats,
+    required bool approximateRate,
+    required bool limitHit,
+    required int? contextUsed,
+    required int contextWindow,
     required AskAiRate rate,
     required AskAiReply live,
+    required AskAiActions liveActions,
   }) {
     if (ref.mounted && serial == _chatSerial) {
       final speed = stats?.tokensPerSecond;
       if (speed != null) {
-        rate.write(RateReading(speed, approximate: stats!.estimated));
+        rate.write(
+          RateReading(speed, approximate: stats!.estimated || approximateRate),
+        );
       }
       final silent = status == TurnStatus.complete && text.isEmpty;
       state = state.copyWith(
@@ -890,6 +998,10 @@ class AskAi extends _$AskAi {
             ? AskAiPhase.ready
             : state.phase,
         chatFull: state.chatFull || status == TurnStatus.contextLimit,
+        contextUsed: contextUsed ?? state.contextUsed,
+        contextWindow: contextUsed == null
+            ? state.contextWindow
+            : contextWindow,
         messages: [
           ...state.messages,
           ChatMessage(
@@ -898,12 +1010,18 @@ class AskAi extends _$AskAi {
             text: text,
             kind: kind,
             candidates: offered,
+            actions: actions,
             ending: silent ? MessageEnding.failed : _ending(status),
-            note: silent ? 'The model did not reply.' : null,
+            note: silent
+                ? (limitHit
+                      ? 'The model kept searching and did not answer.'
+                      : 'The model did not reply.')
+                : null,
           ),
         ],
       );
       live.write('');
+      liveActions.write(const []);
       if (status == TurnStatus.complete && text.isNotEmpty) {
         unawaited(HapticFeedback.lightImpact());
       }
@@ -919,9 +1037,10 @@ class AskAi extends _$AskAi {
     _ => MessageEnding.stopped,
   };
 
+  /// Lets the reply tiles of the running reply find the titles it was shown.
   void _setOffered(List<TitleRef> offered) {
     final messages = state.messages;
-    if (messages.isEmpty) return;
+    if (messages.isEmpty || !messages.last.fromUser) return;
     final last = messages.last;
     state = state.copyWith(
       messages: [
@@ -941,7 +1060,6 @@ class AskAi extends _$AskAi {
     required String request,
     required String prompt,
     required String kind,
-    required List<Map<String, Object?>> titles,
   }) async {
     final sessionId = await _sessionRow;
     if (sessionId == null) return null;
@@ -954,7 +1072,7 @@ class AskAi extends _$AskAi {
           mediaType: kind,
           request: Value(request),
           prompt: prompt,
-          contextTitles: jsonEncode(titles),
+          contextTitles: '[]',
           status: TurnStatus.running,
           maxOutputTokens: _runtime.maxOutputTokens,
           randomSeed: Value(_chatSeed),
@@ -969,6 +1087,8 @@ class AskAi extends _$AskAi {
     required String status,
     required String reply,
     required Duration duration,
+    required List<AiAction> actions,
+    required List<TitleRef> offered,
     String? error,
     ReplyStats? stats,
     int? inputTokens,
@@ -987,6 +1107,10 @@ class AskAi extends _$AskAi {
           ttftMs: Value(stats?.timeToFirstToken?.inMilliseconds),
           durationMs: Value(duration.inMilliseconds),
           memoryPeakBytes: Value(peak),
+          contextTitles: Value(
+            jsonEncode([for (final c in offered) c.toJson()]),
+          ),
+          actions: Value(AiAction.encode(actions)),
         ),
       ),
     );

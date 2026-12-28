@@ -51,6 +51,7 @@ class BackupTurn {
     required this.status,
     required this.maxOutputTokens,
     this.request,
+    this.actions,
     this.reply = '',
     this.error,
     this.randomSeed,
@@ -68,6 +69,9 @@ class BackupTurn {
 
   /// What the user typed; null in older files.
   final String? request;
+
+  /// The model's saved actions as JSON text; null in older files.
+  final String? actions;
 
   /// Decoded JSON, written back with jsonEncode.
   final Object? contextTitles;

@@ -13,6 +13,7 @@ import 'package:movies_app/core/device/device_info.dart';
 import 'package:movies_app/core/device/network_info.dart';
 import 'package:movies_app/core/router/route_paths.dart';
 import 'package:movies_app/core/router/routes.dart';
+import 'package:movies_app/modules/ask_ai/models/chat_memory.dart';
 import 'package:movies_app/modules/ask_ai/models/llm_types.dart';
 import 'package:movies_app/modules/ask_ai/repo/llm_runtime.dart';
 import 'package:movies_app/modules/detail/providers/title_detail_providers.dart';
@@ -21,6 +22,7 @@ import 'package:movies_app/modules/onboarding/providers/onboarding_picks_provide
 import 'package:movies_app/shared/onboarding/view_models/onboarding.dart';
 import 'package:movies_app/shared/titles/models/browse_query.dart';
 import 'package:movies_app/shared/titles/models/suggestion_query.dart';
+import 'package:movies_app/shared/titles/models/taste_profile.dart';
 import 'package:movies_app/shared/titles/models/title_match.dart';
 import 'package:movies_app/shared/titles/models/title_view.dart';
 import 'package:movies_app/shared/titles/repo/title_repository.dart';
@@ -271,27 +273,79 @@ void useSurface(
   });
 }
 
+/// One step of a scripted reply.
+sealed class FakeStep {
+  const FakeStep();
+}
+
+class FakeText extends FakeStep {
+  const FakeText(this.text);
+
+  final String text;
+}
+
+class FakeCall extends FakeStep {
+  const FakeCall(this.name, [this.args = const {}]);
+
+  final String name;
+  final Map<String, Object?> args;
+}
+
+/// Pauses the script until [gate] completes or the reply is stopped.
+class FakeWait extends FakeStep {
+  const FakeWait(this.gate);
+
+  final Completer<void> gate;
+}
+
+/// The call cap was hit.
+class FakeLimit extends FakeStep {
+  const FakeLimit();
+}
+
 class FakeLlmSession implements LlmSession {
   FakeLlmSession({this.backend = AskAiBackend.gpu});
 
   final AskAiBackend backend;
   final instructions = <String>[];
+  final toolLists = <List<LlmTool>>[];
   final prompts = <String>[];
   final remembered = <String?>[];
   final replyKept = <String Function(String)?>[];
   final seeds = <int>[];
+
+  /// What each send rebuilt the chat from, or null when it did not rebuild.
+  final rebuilds = <List<ChatExchange>?>[];
+
+  /// What the app answered to each scripted call.
+  final toolResults = <Map<String, Object?>>[];
+
+  /// Scripted replies, used in order; with none left the reply is [reply].
+  final scripts = <List<FakeStep>>[];
+  final memory = ChatMemory();
   var closed = false;
+
+  /// What the runtime adds to the instruction it was given.
+  var instructionSuffix = '';
   var stopCalls = 0;
   var endChatCalls = 0;
+  var forgetCalls = 0;
+  int? contextUsedValue = 800;
   StreamController<String>? reply;
   Object? failWith;
   Object? startChatError;
+  var _sending = false;
+  Completer<void>? _stopGate;
 
   @override
   AskAiBackend? get loadedBackend => backend;
 
   @override
   int get contextTokens => 4096;
+
+  @override
+  String get chatInstruction =>
+      instructions.isEmpty ? '' : '${instructions.last}$instructionSuffix';
 
   @override
   int? lastInputTokens = 120;
@@ -303,36 +357,112 @@ class FakeLlmSession implements LlmSession {
   Future<void> startChat({
     required String systemInstruction,
     required int randomSeed,
+    List<LlmTool> tools = const [],
   }) async {
     if (startChatError != null) throw startChatError!;
     instructions.add(systemInstruction);
+    toolLists.add(tools);
     seeds.add(randomSeed);
   }
 
   @override
-  Stream<String> send(
+  Stream<LlmEvent> send(
     String text, {
+    LlmToolHandler? onToolCall,
+    bool Function()? giveUp,
     String? remember,
     String Function(String reply)? rememberReply,
   }) {
     prompts.add(text);
     remembered.add(remember);
     replyKept.add(rememberReply);
-    // Closed by stop and close.
+    rebuilds.add(memory.takeRebuild());
+    _sending = true;
+    final gate = _stopGate = Completer<void>();
+    // Closed when the reply ends.
     // ignore: close_sinks
-    final controller = reply = StreamController<String>();
-    if (failWith != null) controller.addError(failWith!);
-    return controller.stream;
+    final out = StreamController<LlmEvent>();
+    final answer = StringBuffer();
+    var usedTool = false;
+    Future<void> finish() async {
+      _sending = false;
+      memory.finishSend(
+        text: text,
+        reply: answer.toString(),
+        usedTool: usedTool,
+        remember: remember,
+        rememberReply: rememberReply,
+      );
+      if (!out.isClosed) await out.close();
+    }
+
+    Future<void> play(List<FakeStep> steps) async {
+      for (final step in steps) {
+        if (gate.isCompleted) return;
+        switch (step) {
+          case FakeText(:final text):
+            answer.write(text);
+            out.add(LlmText(text));
+          case FakeLimit():
+            out.add(const LlmToolLimit());
+          case FakeWait(:final gate):
+            await Future.any([gate.future, _stopGate!.future]);
+          case FakeCall(:final name, :final args):
+            usedTool = true;
+            answer.clear();
+            out
+              ..add(const LlmDiscardText())
+              ..add(LlmToolStarted(name, args));
+            final result = await onToolCall!(name, args);
+            toolResults.add(result);
+            out.add(LlmToolFinished(name));
+            if (giveUp?.call() ?? false) return;
+        }
+      }
+    }
+
+    if (scripts.isEmpty) {
+      // Closed by stop and close.
+      // ignore: close_sinks
+      final controller = reply = StreamController<String>();
+      if (failWith != null) controller.addError(failWith!);
+      controller.stream.listen(
+        (chunk) {
+          answer.write(chunk);
+          out.add(LlmText(chunk));
+        },
+        onError: out.addError,
+        onDone: finish,
+      );
+    } else {
+      unawaited(play(scripts.removeAt(0)).whenComplete(finish));
+    }
+    return out.stream;
   }
+
+  @override
+  void forgetLastExchange() {
+    forgetCalls++;
+    memory.forgetLast();
+  }
+
+  @override
+  Future<int?> contextUsed() async => contextUsedValue;
 
   @override
   Future<void> stop() async {
     stopCalls++;
+    if (_sending) memory.markRebuild();
+    final gate = _stopGate;
+    if (gate != null && !gate.isCompleted) gate.complete();
     await reply?.close();
   }
 
   @override
-  Future<void> endChat() async => endChatCalls++;
+  Future<void> endChat() async {
+    endChatCalls++;
+    memory.clear();
+  }
 
   @override
   Future<void> close() async {
@@ -371,8 +501,20 @@ class FakeLlmRuntime implements LlmRuntime {
 
   @override
   final models = const [
-    LlmModelInfo(id: 'a', name: 'Alpha', sizeBytes: 300 << 20, file: 'a.bin'),
-    LlmModelInfo(id: 'b', name: 'Beta', sizeBytes: 900 << 20, file: 'b.bin'),
+    LlmModelInfo(
+      id: 'a',
+      name: 'Alpha',
+      sizeBytes: 300 << 20,
+      file: 'a.bin',
+      readsTaste: true,
+    ),
+    LlmModelInfo(
+      id: 'b',
+      name: 'Beta',
+      sizeBytes: 900 << 20,
+      file: 'b.bin',
+      titleLimit: 12,
+    ),
     LlmModelInfo(
       id: 'c',
       name: 'Gemma 4 E2B Instruct Extended Edition',
@@ -506,7 +648,26 @@ class FakeTitles implements TitleRepository {
     this.watched, {
     this.catalog = const {},
     this.suggestions = const [],
+    this.people = const {},
+    this.liked = const [],
+    this.reviewed = const [],
+    this.failSearch = false,
+    this.profile = TasteProfile.empty,
   });
+
+  final TasteProfile profile;
+
+  final List<TitleView> liked;
+  final List<TitleView> reviewed;
+
+  /// Makes every search throw.
+  bool failSearch;
+
+  /// Holds every search until it completes.
+  Completer<void>? searchGate;
+
+  /// Lower-case names [hasPerson] knows.
+  final Set<String> people;
 
   /// What [suggestionCandidates] draws from, per kind.
   final List<TitleView> suggestions;
@@ -523,6 +684,7 @@ class FakeTitles implements TitleRepository {
   Future<Map<String, TitleView>> matchTitles(
     List<TitleMatchQuery> queries, {
     String? preferType,
+    bool mostVoted = false,
   }) async {
     matchCalls++;
     return {for (final q in queries) q.key: ?catalog[q.title]};
@@ -534,11 +696,46 @@ class FakeTitles implements TitleRepository {
     int limit = 120,
   }) async {
     asked.add(query);
+    await searchGate?.future;
+    if (failSearch) throw StateError('catalog down');
     return [
       for (final t in suggestions)
         if (t.type == query.type && !query.exclude.contains(t.id)) t,
     ];
   }
+
+  @override
+  Future<TasteProfile> tasteProfile() async => profile;
+
+  @override
+  Future<List<TitleView>> likedTitles({int limit = 10}) async {
+    likedCalls++;
+    return liked;
+  }
+
+  var likedCalls = 0;
+
+  @override
+  Future<List<TitleView>> reviewedTitles({int limit = 3}) async => reviewed;
+
+  @override
+  Future<TitleView?> find(int id, String type) async {
+    for (final t in [...suggestions, ...catalog.values]) {
+      if (t.id == id && t.type == type) return t;
+    }
+    return null;
+  }
+
+  @override
+  Future<Map<int, String>> becauseFor(
+    String type,
+    Iterable<int> ids, {
+    Set<int> genres = const {},
+  }) async => const {};
+
+  @override
+  Future<bool> hasPerson(String name) async =>
+      people.contains(name.toLowerCase());
 
   @override
   Future<List<TitleView>> findMany(List<({int id, String type})> refs) async =>

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/ai_sessions_database.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../models/ai_action.dart';
 import '../models/chat_message.dart';
 import '../models/session_format.dart';
 import '../models/session_stats.dart';
@@ -55,6 +56,7 @@ class ChatTurn extends StatelessWidget {
       ChatMessageView(
         scope: turn.id,
         message: ChatMessage(
+          actions: AiAction.decode(turn.actions),
           id: 1,
           kind: turn.mediaType,
           candidates: TitleRef.offeredIn(turn.contextTitles),

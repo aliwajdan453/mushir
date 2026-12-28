@@ -36,6 +36,7 @@ class AiTurns extends Table {
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get mediaType => text()();
   TextColumn get request => text().nullable()();
+  TextColumn get actions => text().nullable()();
   TextColumn get prompt => text()();
   TextColumn get contextTitles => text()();
   TextColumn get reply => text().withDefault(const Constant(''))();
@@ -64,7 +65,7 @@ class AiSessionsDatabase extends _$AiSessionsDatabase {
   );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -72,6 +73,7 @@ class AiSessionsDatabase extends _$AiSessionsDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.addColumn(aiTurns, aiTurns.request);
       if (from < 3) await m.createIndex(aiTurnsSession);
+      if (from < 4) await m.addColumn(aiTurns, aiTurns.actions);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

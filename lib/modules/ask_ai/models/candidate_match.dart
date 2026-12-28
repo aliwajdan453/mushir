@@ -28,3 +28,19 @@ TitleRef? mapToCandidate(ReplyTitle written, List<TitleRef> candidates) {
 
 bool _overlaps(String a, String b) =>
     a.isNotEmpty && b.isNotEmpty && (a.contains(b) || b.contains(a));
+
+final _trailingYear = RegExp(r'\s*[(\[]?(?:18|19|20)\d\d[)\]]?$');
+
+/// For remembering what a reply named: [mapToCandidate], else the one offered
+/// title with that name, whatever year the model wrote.
+TitleRef? mapSuggestedTitle(ReplyTitle written, List<TitleRef> offered) {
+  final hit = mapToCandidate(written, offered);
+  if (hit != null) return hit;
+  final wanted = normalizeTitle(written.title.replaceFirst(_trailingYear, ''));
+  if (wanted.isEmpty) return null;
+  final named = [
+    for (final c in offered)
+      if (normalizeTitle(c.title) == wanted) c,
+  ];
+  return named.length == 1 ? named.single : null;
+}

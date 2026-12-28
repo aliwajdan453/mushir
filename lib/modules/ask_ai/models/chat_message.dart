@@ -1,3 +1,4 @@
+import 'ai_action.dart';
 import 'title_ref.dart';
 
 enum MessageEnding { complete, stopped, failed, full }
@@ -11,6 +12,7 @@ class ChatMessage {
     this.note,
     this.kind = 'any',
     this.candidates = const [],
+    this.actions = const [],
   });
 
   final int id;
@@ -23,6 +25,9 @@ class ChatMessage {
 
   /// The titles the model was offered for this turn.
   final List<TitleRef> candidates;
+
+  /// What the model did while it answered, in order.
+  final List<AiAction> actions;
 
   /// Replaces the default note for [ending].
   final String? note;

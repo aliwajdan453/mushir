@@ -32,9 +32,9 @@ const _platforms = TargetPlatformVariant({
   TargetPlatform.android,
 });
 
-const _lfm = LlmModelInfo(
-  id: 'lfm2.5-350m',
-  name: 'LFM',
+const _qwen25 = LlmModelInfo(
+  id: 'qwen2.5-1.5b-instruct',
+  name: 'Qwen25',
   sizeBytes: 345 * 1000 * 1000,
   file: 'l.bin',
 );
@@ -44,9 +44,9 @@ const _qwen3 = LlmModelInfo(
   sizeBytes: 600 * 1000 * 1000,
   file: 'q3.bin',
 );
-const _qwen35 = LlmModelInfo(
-  id: 'qwen3.5-0.8b',
-  name: 'Qwen35',
+const _gemma = LlmModelInfo(
+  id: 'gemma-4-e2b-it',
+  name: 'Gemma',
   sizeBytes: 900 * 1000 * 1000,
   file: 'q35.bin',
 );
@@ -54,13 +54,13 @@ const _qwen35 = LlmModelInfo(
 /// The real model ids, so the RAM rules apply.
 class _RealRuntime extends FakeLlmRuntime {
   @override
-  List<LlmModelInfo> get models => const [_lfm, _qwen3, _qwen35];
+  List<LlmModelInfo> get models => const [_qwen25, _qwen3, _gemma];
 }
 
 final _primary = find.byKey(const ValueKey('ask-ai-primary'));
 final _footnote = find.byKey(const ValueKey('ask-ai-footnote'));
 final _runOn = find.text('Run on');
-const _gb4 = 4 << 30;
+const _gb6 = 6 << 30;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -74,7 +74,7 @@ void main() {
   setUp(() {
     db = AiSessionsDatabase(NativeDatabase.memory());
     runtime = _RealRuntime();
-    device = FakeDeviceInfo(ramBytes: _gb4, freeBytes: 50 * 1000 * 1000 * 1000);
+    device = FakeDeviceInfo(ramBytes: _gb6, freeBytes: 50 * 1000 * 1000 * 1000);
     network = FakeNetworkInfo();
   });
   tearDown(() => db.close());
@@ -148,16 +148,16 @@ void main() {
       await openTab(tester);
       expect(find.text('345 MB · Recommended'), findsOneWidget);
       expect(find.text('600 MB · Downloaded'), findsOneWidget);
-      expect(find.text('900 MB · Needs 6 GB of RAM'), findsOneWidget);
+      expect(find.text('900 MB · Needs 8 GB of RAM'), findsOneWidget);
     }, variant: _platforms);
 
-    testWidgets('a big phone recommends the larger model', (tester) async {
+    testWidgets('a small phone recommends the smaller model', (tester) async {
       useSurface(tester);
-      device.ramBytes = 8 << 30;
-      runtime.installedModels = {'qwen3.5-0.8b'};
+      device.ramBytes = 4 << 30;
+      runtime.installedModels = {'qwen3-0.6b'};
       await openTab(tester);
-      expect(find.text('900 MB · Downloaded · Recommended'), findsOneWidget);
-      expect(find.textContaining('Needs'), findsNothing);
+      expect(find.text('600 MB · Downloaded · Recommended'), findsOneWidget);
+      expect(find.text('345 MB · Needs 6 GB of RAM'), findsOneWidget);
     }, variant: _platforms);
   });
 
@@ -166,23 +166,23 @@ void main() {
       tester,
     ) async {
       useSurface(tester);
-      runtime.installedModels = {'lfm2.5-350m', 'qwen3-0.6b'};
+      runtime.installedModels = {'qwen2.5-1.5b-instruct', 'qwen3-0.6b'};
       await openTab(tester);
-      expect(delete('lfm2.5-350m'), findsOneWidget);
+      expect(delete('qwen2.5-1.5b-instruct'), findsOneWidget);
       expect(delete('qwen3-0.6b'), findsOneWidget);
-      expect(delete('qwen3.5-0.8b'), findsNothing);
+      expect(delete('gemma-4-e2b-it'), findsNothing);
       await tester.tap(_primary);
       await tester.pump();
       await frames(tester);
       await tester.pumpAndSettle();
-      await openSheet(tester, 'LFM');
+      await openSheet(tester, 'Qwen25');
       expect(row('qwen3-0.6b'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('ask-ai-delete-qwen3-0.6b')),
         findsNothing,
       );
       expect(
-        find.byKey(const ValueKey('ask-ai-delete-lfm2.5-350m')),
+        find.byKey(const ValueKey('ask-ai-delete-qwen2.5-1.5b-instruct')),
         findsNothing,
       );
     }, variant: _platforms);
@@ -230,7 +230,7 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                onPressed: () => confirmDelete(context, _lfm, loaded: true),
+                onPressed: () => confirmDelete(context, _qwen25, loaded: true),
                 child: const Text('go'),
               ),
             ),
@@ -248,24 +248,24 @@ void main() {
     testWidgets('the tab asks first; cancel keeps the choice', (tester) async {
       useSurface(tester);
       await openTab(tester);
-      await tester.tap(row('qwen3.5-0.8b'));
+      await tester.tap(row('gemma-4-e2b-it'));
       await tester.pumpAndSettle();
-      expect(find.text('Qwen35 may not run well'), findsOneWidget);
+      expect(find.text('Gemma may not run well'), findsOneWidget);
       expect(
         find.text(
-          'This model needs 6 GB of RAM. '
+          'This model needs 8 GB of RAM. '
           'The app may close or run very slowly.',
         ),
         findsOneWidget,
       );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(stateOf(tester).modelId, 'lfm2.5-350m');
-      await tester.tap(row('qwen3.5-0.8b'));
+      expect(stateOf(tester).modelId, 'qwen2.5-1.5b-instruct');
+      await tester.tap(row('gemma-4-e2b-it'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Use anyway'));
       await tester.pumpAndSettle();
-      expect(stateOf(tester).modelId, 'qwen3.5-0.8b');
+      expect(stateOf(tester).modelId, 'gemma-4-e2b-it');
     }, variant: _platforms);
 
     testWidgets('a model that fits is chosen without a question', (
@@ -282,22 +282,22 @@ void main() {
       useSurface(tester);
       await openChat(tester);
       expect(runtime.loadCalls, 1);
-      await openSheet(tester, 'LFM');
-      await tester.tap(row('qwen3.5-0.8b'));
+      await openSheet(tester, 'Qwen25');
+      await tester.tap(row('gemma-4-e2b-it'));
       await tester.pumpAndSettle();
-      expect(find.text('Qwen35 may not run well'), findsOneWidget);
+      expect(find.text('Gemma may not run well'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(runtime.loadCalls, 1);
       expect(find.byKey(const ValueKey('model-sheet-close')), findsOneWidget);
-      await tester.tap(row('qwen3.5-0.8b'));
+      await tester.tap(row('gemma-4-e2b-it'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Use anyway'));
       await tester.pump();
       await frames(tester);
       await tester.pumpAndSettle();
       expect(runtime.loadCalls, 2);
-      expect(stateOf(tester).modelId, 'qwen3.5-0.8b');
+      expect(stateOf(tester).modelId, 'gemma-4-e2b-it');
       expect(find.byKey(const ValueKey('model-sheet-close')), findsNothing);
       expect(tester.takeException(), isNull);
     }, variant: _platforms);
@@ -318,7 +318,7 @@ void main() {
       await tester.tap(row('qwen3-0.6b'));
       await tester.pumpAndSettle();
       expect(_runOn, findsNothing);
-      await tester.tap(row('lfm2.5-350m'));
+      await tester.tap(row('qwen2.5-1.5b-instruct'));
       await tester.pumpAndSettle();
       expect(_runOn, findsOneWidget);
     }, variant: _platforms);
@@ -326,7 +326,7 @@ void main() {
     testWidgets('the chat sheet follows the same rule', (tester) async {
       useSurface(tester);
       await openChat(tester);
-      await openSheet(tester, 'LFM');
+      await openSheet(tester, 'Qwen25');
       expect(_runOn, findsOneWidget);
     }, variant: _platforms);
 
@@ -335,10 +335,10 @@ void main() {
     ) async {
       useSurface(tester);
       runtime.backendsByModel = {
-        'lfm2.5-350m': const [AskAiBackend.cpu],
+        'qwen2.5-1.5b-instruct': const [AskAiBackend.cpu],
       };
       await openChat(tester);
-      await openSheet(tester, 'LFM');
+      await openSheet(tester, 'Qwen25');
       expect(_runOn, findsNothing);
     }, variant: _platforms);
   });
@@ -353,7 +353,7 @@ void main() {
       expect(stateOf(tester).modelId, 'qwen3-0.6b');
       expect(find.text('Downloads use Wi-Fi only.'), findsNothing);
       expect(find.text('Load model'), findsOneWidget);
-      await tester.tap(row('lfm2.5-350m'));
+      await tester.tap(row('qwen2.5-1.5b-instruct'));
       await tester.pumpAndSettle();
       expect(find.text('Downloads use Wi-Fi only.'), findsOneWidget);
     }, variant: _platforms);
@@ -483,7 +483,7 @@ void main() {
         runtime.installedModels = {'qwen3-0.6b'};
         await openTab(tester);
         expect(tester.takeException(), isNull);
-        await tester.tap(row('lfm2.5-350m'));
+        await tester.tap(row('qwen2.5-1.5b-instruct'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.tap(_primary, warnIfMissed: false);
@@ -568,7 +568,7 @@ void main() {
         await tester.pumpAndSettle();
         runtime
           ..installGate = null
-          ..installedModels = {'lfm2.5-350m'};
+          ..installedModels = {'qwen2.5-1.5b-instruct'};
         await tester.pumpWidget(const SizedBox());
         network.change(true);
         await openLoaded(tester);
@@ -579,7 +579,7 @@ void main() {
 
       testWidgets('puts Unload beside Open chat at $size', (tester) async {
         useSurface(tester, size: size);
-        runtime.installedModels = {'lfm2.5-350m'};
+        runtime.installedModels = {'qwen2.5-1.5b-instruct'};
         await openLoaded(tester);
         final u = tester.getRect(unload);
         final o = tester.getRect(_primary);
@@ -594,7 +594,7 @@ void main() {
         tester,
       ) async {
         useSurface(tester, size: size);
-        runtime.installedModels = {'lfm2.5-350m'};
+        runtime.installedModels = {'qwen2.5-1.5b-instruct'};
         await openTab(tester);
         await tester.drag(
           find.byType(CustomScrollView).first,
@@ -611,7 +611,7 @@ void main() {
 
     testWidgets('has no note widget when there is no note', (tester) async {
       useSurface(tester);
-      runtime.installedModels = {'lfm2.5-350m'};
+      runtime.installedModels = {'qwen2.5-1.5b-instruct'};
       await openTab(tester);
       expect(_footnote, findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -646,7 +646,7 @@ void main() {
       await tester.pumpAndSettle();
       runtime
         ..installGate = null
-        ..installedModels = {'lfm2.5-350m'};
+        ..installedModels = {'qwen2.5-1.5b-instruct'};
       await tester.pumpWidget(const SizedBox());
       await openLoaded(tester);
       expect(tester.takeException(), isNull);

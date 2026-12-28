@@ -1,16 +1,23 @@
+import 'dart:math';
+
 import '../../../shared/titles/models/suggestion_query.dart';
 import 'ask_ai_prompt.dart';
+import 'ask_person.dart';
 
 /// Genre words and the TMDB ids they mean for movies and for shows. A kind
 /// with no genre for a word is not filtered by it.
 final _genres = <String, ({RegExp words, List<int> movie, List<int> tv})>{
   'comedy': (
-    words: _w(r'funny|comed(?:y|ies)|hilarious|laugh\w*|sitcoms?'),
+    words: _w(
+      r'funn(?:y|ier|iest)|comed(?:y|ies)|hilarious|laugh\w*|sitcoms?|rom-?coms?',
+    ),
     movie: [35],
     tv: [35],
   ),
   'horror': (
-    words: _w(r'scary|horror|creepy|spooky|frightening|terrifying'),
+    words: _w(
+      r'scar(?:y|ier|iest)|horror|creep(?:y|ier|iest)|spook(?:y|ier|iest)|frightening|terrifying',
+    ),
     movie: [27],
     tv: [],
   ),
@@ -47,7 +54,11 @@ final _genres = <String, ({RegExp words, List<int> movie, List<int> tv})>{
   ),
   'action': (words: _w(r'action'), movie: [28], tv: [10759]),
   'adventure': (words: _w(r'adventures?'), movie: [12], tv: [10759]),
-  'drama': (words: _w(r'dramas?|dramatic'), movie: [18], tv: [18]),
+  'drama': (
+    words: _w(r'dramas?|dramatic|sad(?:der|dest)'),
+    movie: [18],
+    tv: [18],
+  ),
   'history': (words: _w(r'history|historical'), movie: [36], tv: []),
 };
 
@@ -79,6 +90,52 @@ const _languages = <String, String>{
 
 RegExp _w(String words) => RegExp('\\b(?:$words)\\b');
 
+/// Show genres TMDB lacks are asked for through these keywords instead.
+const _tvKeywords = <String, List<String>>{
+  'horror': [
+    'horror',
+    'supernatural',
+    'ghost',
+    'haunted',
+    'vampire',
+    'zombie',
+    'demon',
+    'slasher',
+  ],
+  'thriller': ['thriller', 'psychological thriller', 'serial killer'],
+  'romance': ['romance', 'love triangle', 'romantic comedy'],
+  'history': ['history', 'historical', 'world war ii', 'medieval'],
+};
+
+/// The genre names a search may use.
+final List<String> askGenreNames = List.unmodifiable(_genres.keys);
+
+/// Where each genre concept's words sit in [text] (lower case).
+List<({String genre, int start, int end})> askGenreWords(String text) => [
+  for (final e in _genres.entries)
+    for (final m in e.value.words.allMatches(text))
+      (genre: e.key, start: m.start, end: m.end),
+];
+
+/// The language names a search may use.
+final List<String> askLanguageNames = List.unmodifiable(_languages.keys);
+
+/// The TMDB language code for [name], or null when it is not known.
+String? askLanguageCode(String name) => _languages[name.trim().toLowerCase()];
+
+/// The language name for a TMDB [code], or null.
+String? askLanguageName(String code) {
+  for (final e in _languages.entries) {
+    if (e.value == code) return e.key;
+  }
+  return null;
+}
+
+final _filterWords = [for (final g in _genres.values) g.words];
+
+bool _isFilterWord(String word) =>
+    _languages.containsKey(word) || _filterWords.any((w) => w.hasMatch(word));
+
 const _negators = {'not', 'no', 'without', 'non', 'avoid', 'nothing', 'never'};
 const _recentYears = 3;
 const _shortMinutes = 99;
@@ -93,15 +150,25 @@ final _beforeYear = RegExp(
 final _plainYear = RegExp(r'\b((?:19|20)\d\d)\b');
 final _recent = RegExp(r'\b(?:new|newer|recent|latest|modern)\b');
 final _short = RegExp(r'\b(?:short|shorter|quick|brief)\b');
+final _maxLength = RegExp(
+  r'\b(?:under|less than|below|shorter than|within|max(?:imum)?(?: of)?|no more than|at most|up to)\s+(?:(\d+(?:\.\d+)?)|(an?|one|two|three|four))\s*(hours?|hrs?|h|minutes?|mins?|m)\b(\s+and\s+a\s+half)?',
+);
+const _hourWords = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'four': 4};
 final _like = RegExp(
-  r'\b(?:like|similar to|reminds? me of)\s+(.+?)(?:\s*[?.!,;]|\s+(?:but|with|and|that|which|from|in|set|for)\b|$)',
+  r'(\b(?:like|similar to|reminds? me of)\s+)(.+?)(?:\s*[?.!,;]|\s+(?:but|set|which)\b|$)',
 );
-const _likeSkip = {'a', 'an', 'the', 'this', 'that', 'it', 'some', 'any'};
+const _likeSkip = {'a', 'an', 'this', 'that', 'it', 'some', 'any'};
+const _likeFiller = {
+  'one', 'ones', 'other', 'first', 'last', 'previous', 'same', 'movie', //
+  'film', 'show', 'series', 'thing', 'things', 'way', 'that', 'this', 'those',
+  'these',
+};
+final _likeYearTail = RegExp(
+  r"\s+(?:from|in|since|after|before|during|of)\s+(?:the\s+)?(?:(?:19|20)\d\d|(?:(?:19|20)?\d0)'?s)\b",
+);
 final _edgeQuotes = RegExp(r'^["“*_]+|["”*_]+$');
-final _mediaSuffix = RegExp(
-  r'\s+(?:movies?|films?|shows?|series)$',
-  caseSensitive: false,
-);
+// Lower case only: "Scary Movie" is a title, "scary movies" is not.
+final _mediaSuffix = RegExp(r'\s+(?:movies?|films?|shows?|series)$');
 
 /// What the user narrowed a suggestion request down to.
 class AskFilters {
@@ -113,6 +180,9 @@ class AskFilters {
     this.maxRuntime,
     this.language,
     this.like,
+    this.person,
+    this.keywords = const [],
+    this.excludedKeywords = const [],
   });
 
   /// Genre concepts, in the order they were asked.
@@ -126,6 +196,15 @@ class AskFilters {
   /// The title the user wants more like, as written.
   final String? like;
 
+  /// A cast or director name, as written.
+  final String? person;
+
+  /// Words a title's keywords may hold; any one will do.
+  final List<String> keywords;
+
+  /// Keywords a title must not have; never relaxed.
+  final List<String> excludedKeywords;
+
   static const none = AskFilters();
 
   bool get isEmpty =>
@@ -135,27 +214,70 @@ class AskFilters {
       yearTo == null &&
       maxRuntime == null &&
       language == null &&
-      like == null;
+      like == null &&
+      person == null &&
+      keywords.isEmpty;
 
-  /// The same filters with one more softer rule dropped, or null when only
-  /// the kind and the excluded genres are left. Steps: length, year,
-  /// language, second genre.
-  AskFilters? relaxed() {
-    if (maxRuntime != null) return _copy(maxRuntime: null);
-    if (yearFrom != null || yearTo != null) {
-      return _copy(yearFrom: null, yearTo: null);
+  /// One more softer rule dropped (keywords, length, year, language, second
+  /// genre), or null when only kind, person and excluded genres are left.
+  AskFilters? relaxed() => relaxStep()?.filters;
+
+  /// [relaxed] with the name of the rule it dropped.
+  ({AskFilters filters, String label})? relaxStep() {
+    if (keywords.isNotEmpty) {
+      return (filters: _copy(keywords: const []), label: 'keywords');
     }
-    if (language != null) return _copy(language: null);
-    if (genres.length > 1) return _copy(genres: genres.take(1).toList());
+    if (maxRuntime != null) {
+      return (filters: _copy(maxRuntime: null), label: 'length');
+    }
+    if (yearFrom != null || yearTo != null) {
+      return (filters: _copy(yearFrom: null, yearTo: null), label: 'year');
+    }
+    if (language != null) {
+      return (filters: _copy(language: null), label: 'language');
+    }
+    if (genres.length > 1) {
+      return (
+        filters: _copy(genres: genres.take(1).toList()),
+        label: 'second genre',
+      );
+    }
     return null;
   }
 
+  /// These filters also leaving out the genres [genres] (unless asked for)
+  /// and titles with any of [keywords].
+  AskFilters avoiding({
+    List<String> genres = const [],
+    List<String> keywords = const [],
+  }) => AskFilters(
+    genres: this.genres,
+    excluded: {
+      ...excluded,
+      for (final g in genres)
+        if (!this.genres.contains(g)) g,
+    }.toList(),
+    yearFrom: yearFrom,
+    yearTo: yearTo,
+    maxRuntime: maxRuntime,
+    language: language,
+    like: like,
+    person: person,
+    keywords: this.keywords,
+    excludedKeywords: {...excludedKeywords, ...keywords}.toList(),
+  );
+
+  /// These filters without the person.
+  AskFilters withoutPerson() => _copy(person: null);
+
   AskFilters _copy({
     List<String>? genres,
+    List<String>? keywords,
     Object? yearFrom = _keep,
     Object? yearTo = _keep,
     Object? maxRuntime = _keep,
     Object? language = _keep,
+    Object? person = _keep,
   }) => AskFilters(
     genres: genres ?? this.genres,
     excluded: excluded,
@@ -166,6 +288,9 @@ class AskFilters {
         : maxRuntime as int?,
     language: identical(language, _keep) ? this.language : language as String?,
     like: like,
+    person: identical(person, _keep) ? this.person : person as String?,
+    keywords: keywords ?? this.keywords,
+    excludedKeywords: excludedKeywords,
   );
 
   /// This request's rules on top of [earlier] ones, for a follow-up.
@@ -181,6 +306,12 @@ class AskFilters {
     maxRuntime: maxRuntime ?? earlier.maxRuntime,
     language: language ?? earlier.language,
     like: like ?? earlier.like,
+    person: person ?? earlier.person,
+    keywords: {...earlier.keywords, ...keywords}.toList(),
+    excludedKeywords: {
+      ...earlier.excludedKeywords,
+      ...excludedKeywords,
+    }.toList(),
   );
 
   /// The database rules for one kind of title ('movie' or 'tv').
@@ -205,6 +336,14 @@ class AskFilters {
       yearTo: yearTo,
       maxRuntime: type == AskKind.tv ? null : maxRuntime,
       language: language,
+      person: person,
+      keywords: {
+        ...keywords,
+        if (type == AskKind.tv)
+          for (final g in genres)
+            if (ids(g).isEmpty) ...?_tvKeywords[g],
+      }.toList(),
+      excludedKeywords: excludedKeywords,
       relatedTo: relatedTo,
       exclude: exclude,
     );
@@ -213,10 +352,21 @@ class AskFilters {
 
 const _keep = Object();
 
-/// Reads genre, era, length, language and "like X" from [message]. [now] only
-/// matters for "new" and "recent".
+/// Reads genre, era, length, language, person and "like X" from [message].
+/// [now] only matters for "new" and "recent".
 AskFilters parseAskFilters(String message, {DateTime? now}) {
-  final text = message.toLowerCase();
+  final person = personIn(message, _isFilterWord);
+  final like = _likeOf(message, personAt: person?.start);
+  // Names and the liked title carry no filters of their own.
+  var rest = message;
+  final cuts = [
+    ?like?.span,
+    if (person != null) (start: person.start, end: person.end),
+  ]..sort((a, b) => b.start.compareTo(a.start));
+  for (final cut in cuts) {
+    rest = rest.replaceRange(cut.start, cut.end, ' ');
+  }
+  final text = rest.toLowerCase();
   final genres = _genresOf(text);
   final years = _yearsOf(text, (now ?? DateTime.now()).year);
   return AskFilters(
@@ -224,9 +374,11 @@ AskFilters parseAskFilters(String message, {DateTime? now}) {
     excluded: genres.excluded,
     yearFrom: years.$1,
     yearTo: years.$2,
-    maxRuntime: _short.hasMatch(text) ? _shortMinutes : null,
+    maxRuntime:
+        _maxRuntimeOf(text) ?? (_short.hasMatch(text) ? _shortMinutes : null),
     language: _languageOf(text),
-    like: _likeOf(message),
+    like: like?.title,
+    person: person?.name,
   );
 }
 
@@ -254,6 +406,19 @@ AskFilters parseAskFilters(String message, {DateTime? now}) {
   // Order of asking decides which genre is "second".
   genres.sort((a, b) => starts[a]!.compareTo(starts[b]!));
   return (genres: genres, excluded: excluded);
+}
+
+int? _maxRuntimeOf(String text) {
+  final match = _maxLength.firstMatch(text);
+  if (match == null) return null;
+  final amount = match[1] != null
+      ? double.parse(match[1]!)
+      : _hourWords[match[2]]!.toDouble();
+  final unit = match[3]!;
+  final hours = unit.startsWith('h');
+  final extra = hours && match[4] != null ? 30 : 0;
+  final minutes = (hours ? amount * 60 : amount).round() + extra;
+  return minutes > 0 ? minutes : null;
 }
 
 (int?, int?) _yearsOf(String text, int year) {
@@ -292,11 +457,36 @@ String? _languageOf(String text) {
   return language;
 }
 
-String? _likeOf(String message) {
+/// The liked title (longest phrase; the finder shortens it) and where it sits.
+({String title, ({int start, int end}) span})? _likeOf(
+  String message, {
+  int? personAt,
+}) {
   final liked = _like.firstMatch(message);
   if (liked == null) return null;
-  var title = liked[1]!.trim().replaceAll(_edgeQuotes, '');
+  final from = liked.start + liked[1]!.length;
+  var raw = liked[2]!;
+  final cuts = [
+    ?_likeYearTail.firstMatch(raw)?.start,
+    if (personAt != null && personAt > from && personAt < from + raw.length)
+      personAt - from,
+  ];
+  if (cuts.isNotEmpty) raw = raw.substring(0, cuts.reduce(min));
+  var title = raw.trim().replaceAll(_edgeQuotes, '');
   title = title.replaceFirst(_mediaSuffix, '');
-  final first = title.split(" ").first;
-  return title.isNotEmpty && !_likeSkip.contains(first) ? title : null;
+  final words = title.toLowerCase().split(' ');
+  final first = words.first;
+  final second = words.length > 1 ? words[1] : '';
+  // Capital "It" ending the phrase is the film; lower case is filler.
+  final filmIt = title == 'It';
+  final filler =
+      (!filmIt && _likeSkip.contains(first)) ||
+      (first == 'the' && (words.length == 1 || _likeFiller.contains(second)));
+  if (title.isEmpty || filler || _isFilterWords(title)) return null;
+  return (title: title, span: (start: from, end: from + raw.length));
+}
+
+bool _isFilterWords(String title) {
+  final words = _word.allMatches(title.toLowerCase()).map((m) => m.group(0)!);
+  return words.isNotEmpty && words.every(_isFilterWord);
 }

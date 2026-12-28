@@ -16,3 +16,18 @@ Future<void> deleteModelCaches(Directory directory, String modelFile) async {
     }
   }
 }
+
+/// Deletes each retired file that is installed; a failure is logged and retried next run.
+Future<void> removeRetiredModels({
+  required Iterable<String> files,
+  required Future<bool> Function(String file) isInstalled,
+  required Future<void> Function(String file) remove,
+}) async {
+  for (final file in files) {
+    try {
+      if (await isInstalled(file)) await remove(file);
+    } catch (error) {
+      debugPrint('Ask AI could not remove a retired model: $error');
+    }
+  }
+}

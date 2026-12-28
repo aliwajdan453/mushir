@@ -15,8 +15,17 @@ const askAiNoticeText = {
 LlmModelInfo modelOf(List<LlmModelInfo> models, String id) =>
     models.firstWhere((m) => m.id == id, orElse: () => models.first);
 
-String modelName(List<LlmModelInfo> models, String id) =>
-    models.where((m) => m.id == id).map((m) => m.name).followedBy([id]).first;
+/// Old sessions can name a model that has left the list.
+const _retiredModelNames = {
+  'lfm2.5-350m': 'LFM2.5 350M',
+  'qwen3.5-0.8b': 'Qwen3.5 0.8B',
+};
+
+String modelName(List<LlmModelInfo> models, String id) => models
+    .where((m) => m.id == id)
+    .map((m) => m.name)
+    .followedBy([_retiredModelNames[id] ?? id])
+    .first;
 
 const downloadWifiNote = 'Downloads use Wi-Fi only.';
 const waitingWifiNote = 'Continues when you are back on Wi-Fi.';

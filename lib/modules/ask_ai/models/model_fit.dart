@@ -4,15 +4,22 @@ const int _bytesPerGb = 1 << 30;
 const int storageHeadroomBytes = 500 * 1000 * 1000;
 
 const Map<String, int> modelMinRamGb = {
-  'lfm2.5-350m': 0,
   'qwen3-0.6b': 4,
-  'qwen3.5-0.8b': 6,
+  'qwen2.5-1.5b-instruct': 6,
   'gemma-4-e2b-it': 8,
+  'gemma-4-e4b-it': 12,
+  'phi-4-mini-instruct': 12,
 };
 
-const String _smallModelId = 'lfm2.5-350m';
-const String _largeModelId = 'qwen3.5-0.8b';
-const String _gemmaId = 'gemma-4-e2b-it';
+const String _smallModelId = 'qwen3-0.6b';
+const String _largeModelId = 'qwen2.5-1.5b-instruct';
+
+/// Never chosen for the user; they must pick these themselves.
+const Set<String> _neverPreselected = {
+  'gemma-4-e2b-it',
+  'gemma-4-e4b-it',
+  'phi-4-mini-instruct',
+};
 
 /// Whole GB rounded up, so a 4 GB phone reporting 3.56 GiB counts as 4.
 int? ramGb(int? totalRamBytes) =>
@@ -44,7 +51,7 @@ String preselectedModelId(
         (m) =>
             downloadedIds.contains(m.id) &&
             !tooBig(m.id, ramGb, minGb: minGb) &&
-            m.id != _gemmaId,
+            !_neverPreselected.contains(m.id),
       )
       .toList();
   if (fitting.isEmpty) return recommended;
@@ -59,6 +66,3 @@ int storageShortfall(LlmModelInfo model, int? freeBytes) {
   final missing = bytesNeeded(model) - freeBytes;
   return missing > 0 ? missing : 0;
 }
-
-bool androidGpuAllowed(String modelId, int? ramGb) =>
-    modelId == _smallModelId && ramGb != null && ramGb >= 4;

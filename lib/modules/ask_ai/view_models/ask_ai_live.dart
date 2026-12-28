@@ -1,5 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../models/ai_action.dart';
+
 part '../../../generated/modules/ask_ai/view_models/ask_ai_live.g.dart';
 
 /// The reply being streamed; kept apart so only its bubble rebuilds per token.
@@ -9,6 +11,15 @@ class AskAiReply extends _$AskAiReply {
   String build() => '';
 
   void write(String text) => state = text;
+}
+
+/// What the model has done so far in the running reply.
+@riverpod
+class AskAiActions extends _$AskAiActions {
+  @override
+  List<AiAction> build() => const [];
+
+  void write(List<AiAction> actions) => state = actions;
 }
 
 class RateReading {

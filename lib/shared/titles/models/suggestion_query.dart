@@ -8,6 +8,9 @@ class SuggestionQuery {
     this.yearTo,
     this.maxRuntime,
     this.language,
+    this.person,
+    this.keywords = const [],
+    this.excludedKeywords = const [],
     this.relatedTo,
     this.exclude = const {},
   });
@@ -21,6 +24,15 @@ class SuggestionQuery {
   final int? yearTo;
   final int? maxRuntime;
   final String? language;
+
+  /// A whole cast or director name, matched without regard to case.
+  final String? person;
+
+  /// A title matches when its keywords contain any of these.
+  final List<String> keywords;
+
+  /// A title is left out when one of its keywords is exactly one of these.
+  final List<String> excludedKeywords;
 
   /// A catalog title whose related titles come first and which is left out.
   final ({int id, String type})? relatedTo;
