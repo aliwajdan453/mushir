@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design_system/components/app_circle_button.dart';
@@ -35,6 +36,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
   final _showJump = ValueNotifier(false);
   late var _settled = widget.messages.length;
   var _follow = true;
+  double? _end;
 
   @override
   void initState() {
@@ -88,12 +90,19 @@ class _ChatMessageListState extends State<ChatMessageList> {
     _toBottom(animate: true);
   }
 
+  // Every scrolled frame reports metrics; only a new end means new content.
+  void _onMetrics(double end) {
+    if (end == _end) return;
+    _end = end;
+    final byUser =
+        _controller.position.userScrollDirection != ScrollDirection.idle;
+    if (_follow && !byUser) _controller.jumpTo(end);
+  }
+
   bool _onNotification(Notification notification) {
-    if (notification is ScrollMetricsNotification) {
-      if (_follow) _toBottom();
-      return false;
-    }
-    if (notification is ScrollNotification) {
+    if (notification is ScrollMetricsNotification && notification.depth == 0) {
+      _onMetrics(notification.metrics.maxScrollExtent);
+    } else if (notification is ScrollNotification && notification.depth == 0) {
       final byUser =
           notification is UserScrollNotification ||
           notification is ScrollEndNotification ||
