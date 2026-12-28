@@ -22,6 +22,10 @@ class PrimaryButton extends PlatformWidget {
   final bool filled;
   final AppIconData? icon;
 
+  /// The corner radius of this button, for shapes that sit beside it.
+  static double radiusOf(BuildContext context) =>
+      context.isCupertino ? AppRadius.control : AppRadius.pill;
+
   @override
   Widget buildCupertino(BuildContext context) {
     final fg = onPressed == null

@@ -134,8 +134,8 @@ Two optional tests are skipped unless you set an environment variable:
 ## Ask AI
 
 The Ask AI tab runs a small language model on the phone (LiteRT-LM through
-`flutter_edge_ai`, Android arm64 and iPhone). The tab lists four models and a
-CPU or GPU choice, with one button that downloads (once) and loads the model.
+`flutter_edge_ai`, Android arm64 and iPhone). The tab lists four models, with
+one button that downloads (once) and loads the selected one.
 When it is loaded, a chat opens: ask about movies or shows, and the model
 remembers the earlier messages of that chat. Replies render as markdown; the
 model's text never loads images or opens links. When you ask for suggestions,
@@ -149,6 +149,21 @@ from your marks, with the request, the full prompt, the reply and timings (see
 the info button in the chat). TMDB's API terms restrict using its data with
 machine-learning or AI applications, so settle the data source terms before
 shipping this.
+
+How a model is chosen, downloaded and removed:
+
+- Preselected by RAM: LFM2.5 350M under 6 GB, Qwen3.5 0.8B from 6 GB. A
+  suitable model that is already downloaded wins. A model that needs more RAM
+  than the phone has can still be picked, after a warning.
+- Downloads use Wi-Fi only, never mobile data. If Wi-Fi drops, the download
+  waits and continues by itself. Other failures are retried 3 times before
+  Retry appears.
+- A download needs the size of the model plus 500 MB of free space.
+- The trash button on a downloaded model deletes its file. Chats stay.
+- CPU or GPU is shown only when both can run the model. Android starts on CPU
+  and offers GPU only for LFM2.5 350M on phones with 4 GB of RAM or more: on a
+  4 GB Redmi Note 11 it ran on GPU, but Qwen3 0.6B on GPU used up the memory
+  and Android closed the app.
 
 ## Data backup
 

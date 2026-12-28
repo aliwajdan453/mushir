@@ -49,6 +49,10 @@ class _AskAiPageState extends ConsumerState<AskAiPage>
     if (lifecycle == AppLifecycleState.paused) {
       unawaited(ref.read(askAiProvider.notifier).onBackground());
     }
+    // Before the first check the engine must stay off.
+    if (lifecycle == AppLifecycleState.resumed && _checked) {
+      unawaited(ref.read(askAiProvider.notifier).refreshStorage());
+    }
   }
 
   void _openSessions() =>
@@ -76,6 +80,7 @@ class _AskAiPageState extends ConsumerState<AskAiPage>
       models: ref.watch(llmRuntimeProvider).models,
       onModel: model.selectModel,
       onBackend: model.selectBackend,
+      onDelete: model.deleteModel,
       onLoad: model.initialize,
       onOpen: _openChat,
       onCancel: model.cancelLoad,

@@ -78,16 +78,26 @@ class ChatLoadingPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final downloading = state.phase == AskAiPhase.downloading;
+    final waiting = downloading && state.waitingForWifi;
     return _Panel(
       children: [
         Center(
           child: ThinkingIndicator(
-            label: downloading
+            label: waiting
+                ? waitingText(state.downloadPercent)
+                : downloading
                 ? 'Downloading ${model.name}'
                 : 'Loading ${model.name}',
             progress: downloading ? state.downloadPercent / 100 : null,
           ),
         ),
+        if (waiting)
+          const Text(
+            waitingWifiNote,
+            key: ValueKey('chat-footnote'),
+            textAlign: TextAlign.center,
+            style: AppText.footnote,
+          ),
         AppTextButton(
           key: const ValueKey('chat-cancel'),
           label: 'Cancel',
@@ -120,8 +130,13 @@ class ChatUnloadedPanel extends StatelessWidget {
     final notice = state.notice;
     final previous = state.previousModelId;
     final failed = notice != null;
+    final model = modelOf(models, state.modelId);
+    final free = state.freeBytes;
+    final text = notice == AskAiNotice.lowStorage && free != null
+        ? lowStorageText(model, free)
+        : askAiNoticeText[notice];
     final message = failed
-        ? '${askAiNoticeText[notice]!} (${modelOf(models, state.modelId).name})'
+        ? '$text (${model.name})'
         : previous != null
         ? 'Loading was cancelled.'
         : 'The model was unloaded to free memory';

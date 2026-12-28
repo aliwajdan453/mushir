@@ -13,14 +13,12 @@ class LlmModelInfo {
     required this.name,
     required this.sizeBytes,
     required this.file,
-    this.note,
   });
 
   final String id;
   final String name;
   final int sizeBytes;
   final String file;
-  final String? note;
 }
 
 sealed class LlmException implements Exception {
@@ -34,7 +32,14 @@ class LlmDownloadCancelled extends LlmException {
 }
 
 class LlmDownloadFailed extends LlmException {
-  const LlmDownloadFailed([super.cause]);
+  const LlmDownloadFailed([super.cause, this.retryable = true]);
+
+  /// False when trying again cannot help: refused, missing or no disk space.
+  final bool retryable;
+}
+
+class LlmDeleteFailed extends LlmException {
+  const LlmDeleteFailed([super.cause]);
 }
 
 class LlmLoadFailed extends LlmException {

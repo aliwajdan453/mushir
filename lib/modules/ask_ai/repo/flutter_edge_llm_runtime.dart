@@ -1,44 +1,37 @@
 import 'dart:io';
 
+import 'package:background_downloader/background_downloader.dart'
+    show FileDownloader, RequireWiFi;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_diagnostics/flutter_edge_ai_diagnostics.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/llm_types.dart';
+import '../models/model_fit.dart';
 import '../models/token_meter.dart';
 import 'llm_runtime.dart';
+import 'model_cache.dart';
 
 const _maxOutputTokens = 512;
-const _gemmaNote = 'Needs a phone with 8 GB of RAM';
+const _noSpaceErrno = 28;
 
 class FlutterEdgeLlmRuntime implements LlmRuntime {
   FlutterEdgeLlmRuntime();
 
   static final _variants =
-      <String, ({LiteRtLmModel model, LiteRtLmVariant variant, String? note})>{
+      <String, ({LiteRtLmModel model, LiteRtLmVariant variant})>{
         for (final entry in [
-          (
-            LiteRtLmModels.lfm2_5_350m,
-            LiteRtLmModels.lfm2_5_350m.int4V0200,
-            null,
-          ),
-          (
-            LiteRtLmModels.qwen3_0_6b,
-            LiteRtLmModels.qwen3_0_6b.dynamicInt4,
-            null,
-          ),
+          (LiteRtLmModels.lfm2_5_350m, LiteRtLmModels.lfm2_5_350m.int4V0200),
+          (LiteRtLmModels.qwen3_0_6b, LiteRtLmModels.qwen3_0_6b.dynamicInt4),
           (
             LiteRtLmModels.qwen3_5_0_8b,
             LiteRtLmModels.qwen3_5_0_8b.mixed48H1024,
-            null,
           ),
-          (
-            LiteRtLmModels.gemma4E2bIt,
-            LiteRtLmModels.gemma4E2bIt.generic,
-            _gemmaNote,
-          ),
+          (LiteRtLmModels.gemma4E2bIt, LiteRtLmModels.gemma4E2bIt.generic),
         ])
-          entry.$1.id: (model: entry.$1, variant: entry.$2, note: entry.$3),
+          entry.$1.id: (model: entry.$1, variant: entry.$2),
       };
 
   Future<void>? _engine;
@@ -52,7 +45,6 @@ class FlutterEdgeLlmRuntime implements LlmRuntime {
         name: entry.model.displayName,
         sizeBytes: entry.variant.file.sizeBytes,
         file: entry.variant.file.installFilename,
-        note: entry.note,
       ),
   ];
 
@@ -66,11 +58,24 @@ class FlutterEdgeLlmRuntime implements LlmRuntime {
   int get maxOutputTokens => _maxOutputTokens;
 
   @override
-  String get defaultModelId => LiteRtLmModels.qwen3_0_6b.id;
+  List<AskAiBackend> backendsFor(String modelId, {int? ramGb}) {
+    if (_isIosSimulator) return const [AskAiBackend.cpu];
+    final here = _variantOf(modelId).backendsHere;
+    final gpu =
+        here.contains(PreferredBackend.gpu) &&
+        (Platform.isIOS || androidGpuAllowed(modelId, ramGb));
+    final cpu = !Platform.isIOS || here.contains(PreferredBackend.cpu);
+    final backends = [if (cpu) AskAiBackend.cpu, if (gpu) AskAiBackend.gpu];
+    return backends.isEmpty ? const [AskAiBackend.cpu] : backends;
+  }
 
   @override
-  AskAiBackend get defaultBackend =>
-      _isIosSimulator ? AskAiBackend.cpu : AskAiBackend.gpu;
+  AskAiBackend defaultBackendFor(String modelId, {int? ramGb}) {
+    final backends = backendsFor(modelId, ramGb: ramGb);
+    return Platform.isIOS && backends.contains(AskAiBackend.gpu)
+        ? AskAiBackend.gpu
+        : backends.first;
+  }
 
   bool get _isIosSimulator =>
       Platform.isIOS &&
@@ -104,17 +109,64 @@ class FlutterEdgeLlmRuntime implements LlmRuntime {
   ) async {
     final token = _token = CancelToken();
     try {
+      if (!await isInstalled(modelId)) await _requireWifi();
       await FlutterEdgeAi.installModelFromCatalog(_variantOf(modelId))
           .withCancelToken(token)
           .withProgress(onProgress)
           .install();
+    } on LlmDownloadFailed {
+      rethrow;
     } catch (error) {
       if (token.isCancelled || CancelToken.isCancel(error)) {
         throw const LlmDownloadCancelled();
       }
-      throw LlmDownloadFailed(error);
+      throw LlmDownloadFailed(error, _retryable(error));
     } finally {
       if (_token == token) _token = null;
+    }
+  }
+
+  /// The native call reports true once the rule is stored, not that tasks moved.
+  Future<void> _requireWifi() async {
+    try {
+      final accepted = await FileDownloader().requireWiFi(
+        RequireWiFi.forAllTasks,
+      );
+      if (accepted) return;
+    } catch (error) {
+      throw LlmDownloadFailed(error, false);
+    }
+    throw const LlmDownloadFailed(null, false);
+  }
+
+  static bool _retryable(Object error) {
+    if (error is DownloadException) {
+      return switch (error.error) {
+        UnauthorizedError() || ForbiddenError() || NotFoundError() => false,
+        _ => true,
+      };
+    }
+    if (error is ModelStorageException) return false;
+    if (error is FileSystemException) {
+      return error.osError?.errorCode != _noSpaceErrno &&
+          !error.message.toLowerCase().contains('no space');
+    }
+    return true;
+  }
+
+  @override
+  Future<void> uninstall(String modelId) async {
+    final file = _variantOf(modelId).file.installFilename;
+    try {
+      await FlutterEdgeAi.uninstallModel(file);
+    } catch (error) {
+      throw LlmDeleteFailed(error);
+    }
+    try {
+      await deleteModelCaches(await getApplicationSupportDirectory(), file);
+    } catch (error) {
+      // The model is gone; leftover caches must not report a failed delete.
+      debugPrint('Ask AI could not clear the model caches: $error');
     }
   }
 

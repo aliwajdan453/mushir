@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:movies_app/core/catalog/catalog_install_provider.dart';
 import 'package:movies_app/core/catalog/catalog_install_state.dart';
 import 'package:movies_app/core/design_system/foundations/app_theme.dart';
+import 'package:movies_app/core/device/device_info.dart';
+import 'package:movies_app/core/device/network_info.dart';
 import 'package:movies_app/core/router/route_paths.dart';
 import 'package:movies_app/core/router/routes.dart';
 import 'package:movies_app/modules/ask_ai/models/llm_types.dart';
@@ -358,18 +360,19 @@ class FakeLlmRuntime implements LlmRuntime {
   Completer<void>? loadGate;
   Object? installError;
   Object? loadError;
+  Object? uninstallError;
+
+  /// Per-model installs; when null every model follows [installed].
+  Set<String>? installedModels;
+  final uninstalled = <String>[];
+  final installCalls = <String>[];
+  Completer<void>? uninstallGate;
   Completer<void>? _cancelled;
 
   @override
   final models = const [
     LlmModelInfo(id: 'a', name: 'Alpha', sizeBytes: 300 << 20, file: 'a.bin'),
-    LlmModelInfo(
-      id: 'b',
-      name: 'Beta',
-      sizeBytes: 900 << 20,
-      file: 'b.bin',
-      note: 'Needs a phone with 8 GB of RAM',
-    ),
+    LlmModelInfo(id: 'b', name: 'Beta', sizeBytes: 900 << 20, file: 'b.bin'),
     LlmModelInfo(
       id: 'c',
       name: 'Gemma 4 E2B Instruct Extended Edition',
@@ -378,11 +381,21 @@ class FakeLlmRuntime implements LlmRuntime {
     ),
   ];
 
-  @override
-  String get defaultModelId => 'a';
+  /// What backendsFor answers for every model.
+  var backends = const [AskAiBackend.cpu, AskAiBackend.gpu];
+
+  /// Overrides [backends] for single models.
+  var backendsByModel = const <String, List<AskAiBackend>>{};
 
   @override
-  AskAiBackend get defaultBackend => backend;
+  List<AskAiBackend> backendsFor(String modelId, {int? ramGb}) =>
+      backendsByModel[modelId] ?? backends;
+
+  @override
+  AskAiBackend defaultBackendFor(String modelId, {int? ramGb}) {
+    final list = backendsFor(modelId, ramGb: ramGb);
+    return list.contains(backend) ? backend : list.first;
+  }
 
   @override
   String get platform => 'android';
@@ -397,13 +410,26 @@ class FakeLlmRuntime implements LlmRuntime {
   Future<void> ensureReady() async => readyCalls++;
 
   @override
-  Future<bool> isInstalled(String modelId) async => installed;
+  Future<bool> isInstalled(String modelId) async =>
+      installedModels?.contains(modelId) ?? installed;
+
+  @override
+  Future<void> uninstall(String modelId) async {
+    await uninstallGate?.future;
+    if (uninstallError != null) throw uninstallError!;
+    uninstalled.add(modelId);
+    installedModels = {
+      for (final m in models)
+        if (await isInstalled(m.id) && m.id != modelId) m.id,
+    };
+  }
 
   @override
   Future<void> install(
     String modelId,
     void Function(int percent) onProgress,
   ) async {
+    installCalls.add(modelId);
     final cancelled = _cancelled = Completer<void>();
     if (installError != null) throw installError!;
     installProgress.forEach(onProgress);
@@ -433,6 +459,46 @@ class FakeLlmRuntime implements LlmRuntime {
 
   @override
   Future<int?> memoryFootprint() async => memory;
+}
+
+class FakeDeviceInfo implements DeviceInfo {
+  FakeDeviceInfo({this.ramBytes, this.freeBytes});
+
+  int? ramBytes;
+  int? freeBytes;
+  Object? ramError;
+  var ramReads = 0;
+
+  @override
+  Future<int?> totalRamBytes() async {
+    ramReads++;
+    if (ramError != null) throw ramError!;
+    return ramBytes;
+  }
+
+  @override
+  Future<int?> freeStorageBytes() async => freeBytes;
+}
+
+class FakeNetworkInfo implements NetworkInfo {
+  FakeNetworkInfo({this.wifi = true});
+
+  bool wifi;
+  final _changes = StreamController<bool>.broadcast();
+
+  bool get hasListener => _changes.hasListener;
+
+  void change(bool value) {
+    if (value == wifi) return;
+    wifi = value;
+    _changes.add(value);
+  }
+
+  @override
+  Future<bool> onWifi() async => wifi;
+
+  @override
+  Stream<bool> get wifiChanges => _changes.stream;
 }
 
 class FakeTitles implements TitleRepository {

@@ -6,10 +6,13 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:movies_app/core/database/ai_sessions_database.dart';
+import 'package:movies_app/core/device/device_info_provider.dart';
+import 'package:movies_app/core/device/network_info_provider.dart';
 import 'package:movies_app/modules/ask_ai/models/ask_ai_prompt.dart';
 import 'package:movies_app/modules/ask_ai/models/ask_ai_state.dart';
 import 'package:movies_app/modules/ask_ai/models/chat_message.dart';
 import 'package:movies_app/modules/ask_ai/models/llm_types.dart';
+import 'package:movies_app/modules/ask_ai/models/model_fit.dart';
 import 'package:movies_app/modules/ask_ai/models/session_stats.dart';
 import 'package:movies_app/modules/ask_ai/models/title_ref.dart';
 import 'package:movies_app/modules/ask_ai/providers/ai_session_providers.dart';
@@ -27,7 +30,11 @@ class _Rig {
     List<TitleView>? watched,
     FakeLlmRuntime? runtime,
     List<TitleView>? suggestions,
+    FakeDeviceInfo? device,
+    FakeNetworkInfo? network,
   }) : runtime = runtime ?? FakeLlmRuntime(),
+       device = device ?? FakeDeviceInfo(),
+       network = network ?? FakeNetworkInfo(),
        titles = FakeTitles(
          watched ?? [fakeTitle(1, watched: true, rating: 5)],
          suggestions:
@@ -38,6 +45,8 @@ class _Rig {
     container = ProviderContainer(
       overrides: [
         llmRuntimeProvider.overrideWithValue(this.runtime),
+        deviceInfoProvider.overrideWithValue(this.device),
+        networkInfoProvider.overrideWithValue(this.network),
         aiSessionRepositoryProvider.overrideWith((ref) async => repo),
         titleRepositoryProvider.overrideWith((ref) async => titles),
       ],
@@ -46,6 +55,8 @@ class _Rig {
   }
 
   final FakeLlmRuntime runtime;
+  final FakeDeviceInfo device;
+  final FakeNetworkInfo network;
   final FakeTitles titles;
   final AiSessionsDatabase db;
   late final AiSessionRepository repo;
@@ -130,7 +141,7 @@ void main() {
   test('a failed download offers a retry state', () async {
     rig = _Rig(
       runtime: FakeLlmRuntime(installed: false)
-        ..installError = const LlmDownloadFailed('offline'),
+        ..installError = const LlmDownloadFailed('offline', false),
     );
     await rig.notifier.initialize();
     expect(rig.state.phase, AskAiPhase.idle);
@@ -667,5 +678,258 @@ void main() {
     expect(record.session.endReason, EndReason.interrupted);
     expect(record.turns.single.status, TurnStatus.failed);
     expect(record.turns.single.prompt, 'p');
+  });
+
+  group('device and storage', () {
+    test('the phone size preselects a downloaded model', () async {
+      rig = _Rig(
+        runtime: FakeLlmRuntime()..installedModels = {'b'},
+        device: FakeDeviceInfo(ramBytes: 8 << 30, freeBytes: 5 << 30),
+      );
+      await rig.notifier.refreshDownloaded();
+      expect(rig.state.ramGb, 8);
+      expect(rig.state.freeBytes, 5 << 30);
+      expect(rig.state.downloaded, {'b'});
+      expect(rig.state.modelId, 'b');
+    });
+
+    test('a pick by the user is not overridden', () async {
+      rig = _Rig(runtime: FakeLlmRuntime()..installedModels = {'b'});
+      await rig.notifier.selectModel('c');
+      await rig.notifier.refreshDownloaded();
+      expect(rig.state.modelId, 'c');
+    });
+
+    test('a failing RAM read does not stop the other reads', () async {
+      rig = _Rig(
+        runtime: FakeLlmRuntime()..installedModels = {'b'},
+        device: FakeDeviceInfo(freeBytes: 123)..ramError = StateError('x'),
+      );
+      await rig.notifier.refreshDownloaded();
+      expect(rig.state.ramGb, isNull);
+      expect(rig.state.freeBytes, 123);
+      expect(rig.state.downloaded, {'b'});
+    });
+
+    test('a download without room is blocked and leaves no session', () async {
+      const need = (300 << 20) + storageHeadroomBytes;
+      rig = _Rig(
+        runtime: FakeLlmRuntime(installed: false),
+        device: FakeDeviceInfo(freeBytes: need - 1),
+      );
+      await rig.notifier.initialize();
+      expect(rig.state.phase, AskAiPhase.idle);
+      expect(rig.state.notice, AskAiNotice.lowStorage);
+      expect(rig.runtime.installCalls, isEmpty);
+      expect(await rig.records(), isEmpty);
+    });
+
+    test('an exact fit downloads', () async {
+      const need = (300 << 20) + storageHeadroomBytes;
+      rig = _Rig(
+        runtime: FakeLlmRuntime(installed: false),
+        device: FakeDeviceInfo(freeBytes: need),
+      );
+      await rig.ready();
+      expect(rig.state.notice, isNull);
+      expect(rig.runtime.installCalls, ['a']);
+    });
+
+    test('an installed model needs no free space', () async {
+      rig = _Rig(device: FakeDeviceInfo(freeBytes: 1));
+      await rig.ready();
+    });
+  });
+
+  group('backends', () {
+    FakeLlmRuntime split() => FakeLlmRuntime()
+      ..backendsByModel = {
+        'a': [AskAiBackend.cpu],
+        'b': [AskAiBackend.cpu, AskAiBackend.gpu],
+      };
+
+    test('a model change without a user choice uses that default', () async {
+      rig = _Rig(runtime: split());
+      expect(rig.state.backend, AskAiBackend.cpu);
+      await rig.notifier.selectModel('b');
+      expect(rig.state.backend, AskAiBackend.gpu);
+      await rig.notifier.selectModel('a');
+      expect(rig.state.backend, AskAiBackend.cpu);
+      await rig.notifier.selectModel('b');
+      expect(rig.state.backend, AskAiBackend.gpu);
+      expect(rig.state.availableBackends, contains(rig.state.backend));
+    });
+
+    test('a user choice is kept where supported', () async {
+      rig = _Rig(runtime: split());
+      await rig.notifier.selectModel('b');
+      await rig.notifier.selectBackend(AskAiBackend.cpu);
+      await rig.notifier.selectModel('a');
+      await rig.notifier.selectModel('b');
+      expect(rig.state.backend, AskAiBackend.cpu);
+    });
+
+    test('a backend the model lacks falls back to its default', () async {
+      rig = _Rig(runtime: split());
+      await rig.notifier.selectModel('b');
+      await rig.notifier.selectBackend(AskAiBackend.gpu);
+      await rig.notifier.selectModel('a');
+      expect(rig.state.backend, AskAiBackend.cpu);
+      await rig.notifier.selectBackend(AskAiBackend.gpu);
+      expect(rig.state.backend, AskAiBackend.cpu);
+      await rig.notifier.selectModel('b');
+      expect(rig.state.backend, AskAiBackend.gpu);
+    });
+
+    test('switching to a model ends on a valid backend', () async {
+      rig = _Rig(runtime: split());
+      await rig.notifier.selectModel('b');
+      await rig.ready();
+      await rig.notifier.switchTo(modelId: 'a');
+      expect(rig.state.modelId, 'a');
+      expect(rig.state.backend, AskAiBackend.cpu);
+      expect(rig.state.availableBackends, [AskAiBackend.cpu]);
+    });
+
+    test('restore brings back the exact previous backend', () async {
+      rig = _Rig(runtime: split());
+      await rig.notifier.selectModel('b');
+      await rig.ready();
+      rig.runtime.loadError = const LlmLoadFailed('x');
+      await rig.notifier.switchTo(modelId: 'a');
+      expect(rig.state.notice, AskAiNotice.loadFailed);
+      rig.runtime.loadError = null;
+      await rig.notifier.restorePrevious();
+      expect(rig.state.modelId, 'b');
+      expect(rig.state.backend, AskAiBackend.gpu);
+      expect(rig.state.phase, AskAiPhase.ready);
+    });
+  });
+
+  group('delete', () {
+    test('an idle model is removed and the lists refresh', () async {
+      rig = _Rig(
+        runtime: FakeLlmRuntime()..installedModels = {'a', 'b'},
+        device: FakeDeviceInfo(freeBytes: 7),
+      );
+      await rig.notifier.refreshDownloaded();
+      rig.device.freeBytes = 9;
+      await rig.notifier.deleteModel('b');
+      expect(rig.runtime.uninstalled, ['b']);
+      expect(rig.state.downloaded, {'a'});
+      expect(rig.state.freeBytes, 9);
+      expect(rig.state.deleting, isFalse);
+    });
+
+    test('a loaded model is unloaded first and chats stay', () async {
+      rig = _Rig();
+      await rig.ready();
+      await rig.notifier.deleteModel('a');
+      expect(rig.runtime.sessions.single.closed, isTrue);
+      expect(rig.runtime.uninstalled, ['a']);
+      expect(rig.state.phase, AskAiPhase.idle);
+      expect(rig.state.modelId, 'a');
+      expect(rig.state.deleting, isFalse);
+      expect(await rig.records(), hasLength(1));
+    });
+
+    test('a failure shows a notice and a later success clears it', () async {
+      rig = _Rig(runtime: FakeLlmRuntime()..uninstallError = StateError('x'));
+      await rig.notifier.deleteModel('a');
+      expect(rig.state.notice, AskAiNotice.deleteFailed);
+      expect(rig.state.deleting, isFalse);
+      rig.runtime.uninstallError = null;
+      await rig.notifier.deleteModel('a');
+      expect(rig.state.notice, isNull);
+    });
+
+    test('a delete while busy is ignored', () async {
+      final runtime = FakeLlmRuntime()..loadGate = Completer<void>();
+      rig = _Rig(runtime: runtime);
+      final work = rig.notifier.initialize();
+      await pumpEventQueue();
+      await rig.notifier.deleteModel('b');
+      expect(runtime.uninstalled, isEmpty);
+      runtime.loadGate!.complete();
+      await work;
+    });
+
+    test('nothing else runs while a delete is in progress', () async {
+      final runtime = FakeLlmRuntime()..uninstallGate = Completer<void>();
+      rig = _Rig(runtime: runtime);
+      await rig.ready();
+      final deleting = rig.notifier.deleteModel('a');
+      expect(rig.state.deleting, isTrue);
+      await rig.notifier.switchTo(modelId: 'b');
+      await rig.notifier.selectModel('c');
+      await rig.notifier.deleteModel('c');
+      await rig.notifier.restorePrevious();
+      await pumpEventQueue();
+      runtime.uninstallGate!.complete();
+      await deleting;
+      await rig.notifier.initialize();
+      expect(rig.state.modelId, 'a');
+      expect(runtime.uninstalled, ['a']);
+      expect(runtime.loadCalls, 2);
+      expect(rig.state.deleting, isFalse);
+    });
+
+    test('initialize is ignored during a delete', () async {
+      final runtime = FakeLlmRuntime()..uninstallGate = Completer<void>();
+      rig = _Rig(runtime: runtime);
+      final deleting = rig.notifier.deleteModel('a');
+      await rig.notifier.initialize();
+      expect(runtime.loadCalls, 0);
+      runtime.uninstallGate!.complete();
+      await deleting;
+    });
+  });
+
+  group('waiting for Wi-Fi', () {
+    test('the download waits, then goes on when Wi-Fi returns', () async {
+      rig = _Rig(
+        runtime: FakeLlmRuntime(installed: false),
+        network: FakeNetworkInfo(wifi: false),
+      );
+      final work = rig.notifier.initialize();
+      await pumpEventQueue();
+      expect(rig.state.phase, AskAiPhase.downloading);
+      expect(rig.state.waitingForWifi, isTrue);
+      expect(rig.runtime.installCalls, isEmpty);
+      rig.network.change(true);
+      await work;
+      expect(rig.state.phase, AskAiPhase.ready);
+      expect(rig.state.waitingForWifi, isFalse);
+    });
+
+    test('background keeps the wait; cancel ends it cleanly', () async {
+      rig = _Rig(
+        runtime: FakeLlmRuntime(installed: false),
+        network: FakeNetworkInfo(wifi: false),
+      );
+      final work = rig.notifier.initialize();
+      await pumpEventQueue();
+      await rig.notifier.onBackground();
+      expect(rig.state.phase, AskAiPhase.downloading);
+      expect(rig.state.waitingForWifi, isTrue);
+      await rig.notifier.cancelLoad();
+      await work;
+      expect(rig.state.phase, AskAiPhase.idle);
+      expect(rig.state.waitingForWifi, isFalse);
+      expect(rig.network.hasListener, isFalse);
+    });
+
+    test('unload ends the wait', () async {
+      rig = _Rig(
+        runtime: FakeLlmRuntime(installed: false),
+        network: FakeNetworkInfo(wifi: false),
+      );
+      final work = rig.notifier.initialize();
+      await pumpEventQueue();
+      await rig.notifier.unload();
+      await work;
+      expect(rig.state.phase, AskAiPhase.idle);
+      expect(rig.state.waitingForWifi, isFalse);
+    });
   });
 }
