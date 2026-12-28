@@ -20,6 +20,7 @@ class AskAiStage extends StatelessWidget {
     required this.models,
     required this.onModel,
     required this.onBackend,
+    required this.onDelete,
     required this.onLoad,
     required this.onOpen,
     required this.onCancel,
@@ -31,6 +32,7 @@ class AskAiStage extends StatelessWidget {
   final List<LlmModelInfo> models;
   final ValueChanged<String> onModel;
   final ValueChanged<AskAiBackend> onBackend;
+  final ValueChanged<String> onDelete;
   final VoidCallback onLoad;
   final VoidCallback onOpen;
   final VoidCallback onCancel;
@@ -43,42 +45,70 @@ class AskAiStage extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeBottom: true,
-            child: AppSliverPage(
-              title: 'Ask AI',
-              actions: [
-                AppCircleButton(
-                  key: const ValueKey('ask-ai-sessions'),
-                  icon: AppIcons.history,
-                  semanticLabel: 'Past chats',
-                  onPressed: onHistory,
-                ),
-              ],
-              pinned: const Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpace.page,
-                  AppSpace.s4,
-                  AppSpace.page,
-                  AppSpace.s12,
-                ),
-                child: Text(
-                  'Ask about movies and shows. It runs on this phone.',
-                  style: AppText.subhead,
+          child: Stack(
+            children: [
+              MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: AppSliverPage(
+                  title: 'Ask AI',
+                  actions: [
+                    AppCircleButton(
+                      key: const ValueKey('ask-ai-sessions'),
+                      icon: AppIcons.history,
+                      semanticLabel: 'Past chats',
+                      onPressed: onHistory,
+                    ),
+                  ],
+                  pinned: const Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpace.page,
+                      AppSpace.s4,
+                      AppSpace.page,
+                      AppSpace.s12,
+                    ),
+                    child: Text(
+                      'Ask about movies and shows. It runs on this phone.',
+                      style: AppText.subhead,
+                    ),
+                  ),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.s24),
+                        child: AskAiSetup(
+                          state: state,
+                          models: models,
+                          onModel: onModel,
+                          onBackend: onBackend,
+                          onDelete: onDelete,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: AskAiSetup(
-                    state: state,
-                    models: models,
-                    onModel: onModel,
-                    onBackend: onBackend,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: AppSpace.s24,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.canvas.withValues(alpha: 0),
+                          AppColors.canvas,
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         ColoredBox(
@@ -88,7 +118,7 @@ class AskAiStage extends StatelessWidget {
               AppSpace.page,
               AppSpace.s8,
               AppSpace.page,
-              inset,
+              inset + AppSpace.s12,
             ),
             child: AskAiBottomBar(
               state: state,

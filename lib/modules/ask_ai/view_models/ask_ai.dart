@@ -8,6 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/database/ai_sessions_database.dart';
+import '../../../core/device/device_info.dart';
+import '../../../core/device/device_info_provider.dart';
+import '../../../core/device/network_info_provider.dart';
 import '../../../shared/titles/models/title_view.dart';
 import '../../../shared/titles/providers/title_repository_provider.dart';
 import '../models/ask_ai_prompt.dart';
@@ -16,6 +19,7 @@ import '../models/ask_filters.dart';
 import '../models/candidate_match.dart';
 import '../models/chat_message.dart';
 import '../models/llm_types.dart';
+import '../models/model_fit.dart';
 import '../models/reply_parts.dart';
 import '../models/reply_stats.dart';
 import '../models/session_stats.dart';
@@ -27,6 +31,7 @@ import '../providers/llm_runtime_provider.dart';
 import '../repo/ai_session_repository.dart';
 import '../repo/candidate_finder.dart';
 import '../repo/llm_runtime.dart';
+import '../repo/model_installer.dart';
 import 'ask_ai_live.dart';
 
 part '../../../generated/modules/ask_ai/view_models/ask_ai.g.dart';
@@ -44,6 +49,13 @@ typedef _Template = ({
 @riverpod
 class AskAi extends _$AskAi {
   late LlmRuntime _runtime;
+  late ModelInstaller _installer;
+  late DeviceInfo _device;
+  // Set once the user picks or loads a model; the phone's size then stops choosing.
+  var _picked = false;
+  var _ramRead = false;
+  // Set only by the user's own backend choice; a model change never sets it.
+  AskAiBackend? _chosenBackend;
   LlmSession? _session;
   AiSessionRepository? _repo;
   // Bumped by every unload and cancel; work that started earlier is stale.
@@ -70,19 +82,23 @@ class AskAi extends _$AskAi {
   @override
   AskAiState build() {
     _runtime = ref.read(llmRuntimeProvider);
+    _device = ref.read(deviceInfoProvider);
+    _installer = ModelInstaller(_runtime, ref.read(networkInfoProvider));
     ref
       ..listen(askAiReplyProvider, (_, _) {})
       ..listen(askAiRateProvider, (_, _) {})
       ..onDispose(_release);
+    final modelId = recommendedModelId(_runtime.models, null);
     return AskAiState(
-      modelId: _runtime.defaultModelId,
-      backend: _runtime.defaultBackend,
+      modelId: modelId,
+      backend: _runtime.defaultBackendFor(modelId),
+      availableBackends: _runtime.backendsFor(modelId),
     );
   }
 
   void _release() {
     _epoch++;
-    _runtime.cancelInstall();
+    _installer.cancel();
     final session = _session;
     _session = null;
     unawaited(_haltReply());
@@ -128,24 +144,45 @@ class AskAi extends _$AskAi {
     }
   }
 
+  AskAiBackend _backendFor(String modelId, {AskAiBackend? exact}) {
+    final available = _runtime.backendsFor(modelId, ramGb: state.ramGb);
+    for (final wanted in [exact, _chosenBackend]) {
+      if (wanted != null && available.contains(wanted)) return wanted;
+    }
+    return _runtime.defaultBackendFor(modelId, ramGb: state.ramGb);
+  }
+
+  /// The state with [modelId] chosen and a backend that model can run on.
+  AskAiState _choice(String modelId, {AskAiBackend? exact}) => state.copyWith(
+    modelId: modelId,
+    backend: _backendFor(modelId, exact: exact),
+    availableBackends: _runtime.backendsFor(modelId, ramGb: state.ramGb),
+  );
+
   Future<void> selectModel(String modelId) async {
     if (state.busy || modelId == state.modelId) return;
     if (state.loaded) await unload(EndReason.switched);
     if (!ref.mounted || state.busy) return;
-    state = state.copyWith(modelId: modelId, notice: null);
+    _picked = true;
+    state = _choice(modelId).copyWith(notice: null);
   }
 
   Future<void> selectBackend(AskAiBackend backend) async {
     if (state.busy || backend == state.backend) return;
+    if (!state.availableBackends.contains(backend)) return;
     if (state.loaded) await unload(EndReason.switched);
     if (!ref.mounted || state.busy) return;
+    _chosenBackend = backend;
     state = state.copyWith(backend: backend, notice: null);
   }
 
   /// From the chat: stop any reply, unload, load the choice and open a new chat.
   Future<void> switchTo({String? modelId, AskAiBackend? backend}) async {
+    if (state.deleting) return;
     final model = modelId ?? state.modelId;
-    final next = backend ?? state.backend;
+    final next = backend != null || modelId != null
+        ? _backendFor(model, exact: backend)
+        : state.backend;
     if (model == state.modelId && next == state.backend) return;
     if (state.phase == AskAiPhase.generating) {
       await stop();
@@ -156,9 +193,11 @@ class AskAi extends _$AskAi {
     final previousBackend = state.previousBackend ?? state.backend;
     if (state.loaded) await unload(EndReason.switched);
     if (!ref.mounted || state.busy) return;
-    state = state.copyWith(
-      modelId: model,
-      backend: next,
+    _picked = true;
+    if (backend != null && _backendFor(model, exact: backend) == backend) {
+      _chosenBackend = backend;
+    }
+    state = _choice(model, exact: backend).copyWith(
       notice: null,
       previousModelId: previousModel,
       previousBackend: previousBackend,
@@ -170,11 +209,7 @@ class AskAi extends _$AskAi {
   Future<void> restorePrevious() async {
     final model = state.previousModelId;
     if (!state.canInitialize || model == null) return;
-    state = state.copyWith(
-      modelId: model,
-      backend: state.previousBackend ?? state.backend,
-      notice: null,
-    );
+    state = _choice(model, exact: state.previousBackend).copyWith(notice: null);
     await initialize();
   }
 
@@ -186,9 +221,12 @@ class AskAi extends _$AskAi {
   Future<void> _initialize(int epoch) async {
     final modelId = state.modelId;
     final backend = state.backend;
+    _picked = true;
+    var downloading = false;
     state = state.copyWith(
       phase: AskAiPhase.preparing,
       notice: null,
+      waitingForWifi: false,
       downloadPercent: 0,
       loadedBackend: null,
       memoryAfterLoad: null,
@@ -200,22 +238,42 @@ class AskAi extends _$AskAi {
       await _refreshDownloaded();
       if (!_current(epoch)) return;
       final info = _runtime.models.firstWhere((m) => m.id == modelId);
+      final installed = await _runtime.isInstalled(modelId);
+      if (!_current(epoch)) return;
+      if (!installed) {
+        final free = await _readFreeBytes();
+        if (!_current(epoch)) return;
+        state = state.copyWith(freeBytes: free);
+        if (storageShortfall(info, free) > 0) {
+          state = state.copyWith(
+            phase: AskAiPhase.idle,
+            notice: AskAiNotice.lowStorage,
+          );
+          return;
+        }
+      }
       final before = await _runtime.memoryFootprint();
       if (!_current(epoch)) return;
       _sessionRow = _insertSession(info, backend, memoryBefore: before);
-      final installed = await _runtime.isInstalled(modelId);
-      if (!_current(epoch)) return;
       final downloadClock = Stopwatch();
       if (!installed) {
+        downloading = true;
         state = state.copyWith(phase: AskAiPhase.downloading);
         downloadClock.start();
       }
-      await _runtime.install(modelId, (percent) {
-        if (_current(epoch)) state = state.copyWith(downloadPercent: percent);
-      });
+      await _installer.install(
+        modelId,
+        onProgress: (percent) {
+          if (_current(epoch)) state = state.copyWith(downloadPercent: percent);
+        },
+        onWaitingForWifi: (waiting) {
+          if (_current(epoch)) state = state.copyWith(waitingForWifi: waiting);
+        },
+      );
       if (!_current(epoch)) return;
       state = state.copyWith(
         phase: AskAiPhase.loading,
+        waitingForWifi: false,
         downloaded: {...state.downloaded, modelId},
       );
       final loadClock = Stopwatch()..start();
@@ -260,7 +318,7 @@ class AskAi extends _$AskAi {
       );
     } on LlmDownloadCancelled {
       if (_current(epoch)) {
-        state = state.copyWith(phase: AskAiPhase.idle);
+        state = state.copyWith(phase: AskAiPhase.idle, waitingForWifi: false);
         await _endSession(EndReason.unloaded);
       }
     } on LlmException catch (error) {
@@ -276,6 +334,7 @@ class AskAi extends _$AskAi {
     } finally {
       // A model that finished loading after it went stale is never kept.
       if (loaded != null) await _closeQuietly(loaded);
+      if (downloading) unawaited(refreshStorage());
     }
   }
 
@@ -292,7 +351,7 @@ class AskAi extends _$AskAi {
     }
   }
 
-  /// Reads which models are on the phone, so the button can say Load model.
+  /// Reads the phone's size, free space and downloaded models, and preselects.
   Future<void> refreshDownloaded() async {
     if (!state.canInitialize) return;
     try {
@@ -300,6 +359,79 @@ class AskAi extends _$AskAi {
       if (ref.mounted && state.canInitialize) await _refreshDownloaded();
     } catch (error) {
       debugPrint('Ask AI could not read the downloaded models: $error');
+    }
+    await (_readRam(), refreshStorage()).wait;
+    if (!ref.mounted || !state.canInitialize || _picked) return;
+    final id = preselectedModelId(
+      _runtime.models,
+      state.downloaded,
+      state.ramGb,
+    );
+    if (id != state.modelId) state = _choice(id);
+  }
+
+  Future<void> _readRam() async {
+    if (_ramRead) return;
+    _ramRead = true;
+    try {
+      final ram = ramGb(await _device.totalRamBytes());
+      if (!ref.mounted) return;
+      state = state.copyWith(ramGb: ram);
+      state = _choice(state.modelId);
+    } catch (error) {
+      debugPrint('Ask AI could not read the memory size: $error');
+    }
+  }
+
+  Future<int?> _readFreeBytes() async {
+    try {
+      return await _device.freeStorageBytes();
+    } catch (error) {
+      debugPrint('Ask AI could not read the free space: $error');
+      return null;
+    }
+  }
+
+  /// Re-reads the free space; the page calls it when the app comes back.
+  Future<void> refreshStorage() async {
+    final free = await _readFreeBytes();
+    if (ref.mounted) state = state.copyWith(freeBytes: free);
+  }
+
+  /// Deletes a downloaded model file; chats and sessions stay.
+  Future<void> deleteModel(String modelId) async {
+    if (state.busy) return;
+    state = state.copyWith(deleting: true);
+    try {
+      if (state.loaded && state.modelId == modelId) {
+        await unload(EndReason.switched);
+        if (!ref.mounted) return;
+      }
+      var failed = false;
+      try {
+        await _runtime.ensureReady();
+        await _runtime.uninstall(modelId);
+      } catch (error) {
+        failed = true;
+        debugPrint('Ask AI could not delete $modelId: $error');
+      }
+      if (!ref.mounted) return;
+      final stale =
+          state.notice == AskAiNotice.deleteFailed ||
+          state.notice == AskAiNotice.lowStorage;
+      state = state.copyWith(
+        notice: failed
+            ? AskAiNotice.deleteFailed
+            : (stale ? null : state.notice),
+      );
+      try {
+        await _refreshDownloaded();
+      } catch (error) {
+        debugPrint('Ask AI could not read the downloaded models: $error');
+      }
+      await refreshStorage();
+    } finally {
+      if (ref.mounted) state = state.copyWith(deleting: false);
     }
   }
 
@@ -317,7 +449,11 @@ class AskAi extends _$AskAi {
 
   Future<void> _failLoad(int epoch, AskAiNotice notice, Object error) async {
     if (!_current(epoch)) return;
-    state = state.copyWith(phase: AskAiPhase.idle, notice: notice);
+    state = state.copyWith(
+      phase: AskAiPhase.idle,
+      waitingForWifi: false,
+      notice: notice,
+    );
     unawaited(HapticFeedback.heavyImpact());
     await _endSession(EndReason.loadFailed, error: error.toString());
   }
@@ -405,7 +541,7 @@ class AskAi extends _$AskAi {
 
   void cancelDownload() {
     if (state.phase != AskAiPhase.downloading) return;
-    _runtime.cancelInstall();
+    _installer.cancel();
   }
 
   Future<void> cancelLoad() async {
@@ -437,7 +573,7 @@ class AskAi extends _$AskAi {
     _epoch++;
     final hadModel = _session != null || state.phase == AskAiPhase.loading;
     state = state.copyWith(phase: AskAiPhase.unloading);
-    _runtime.cancelInstall();
+    _installer.cancel();
     final session = _session;
     _session = null;
     _template = null;
@@ -452,10 +588,18 @@ class AskAi extends _$AskAi {
       memory = hadModel ? await _runtime.memoryFootprint() : null;
       await _endSession(reason, memoryAfterUnload: memory);
       if (!ref.mounted) return;
-      state = state.copyWith(phase: AskAiPhase.idle, loadedBackend: null);
+      state = state.copyWith(
+        phase: AskAiPhase.idle,
+        loadedBackend: null,
+        waitingForWifi: false,
+      );
     } finally {
       if (ref.mounted && state.phase == AskAiPhase.unloading) {
-        state = state.copyWith(phase: AskAiPhase.idle, loadedBackend: null);
+        state = state.copyWith(
+          phase: AskAiPhase.idle,
+          loadedBackend: null,
+          waitingForWifi: false,
+        );
       }
     }
   }

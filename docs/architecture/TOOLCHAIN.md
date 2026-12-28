@@ -20,6 +20,12 @@ SDK. Read that file before you raise any of them.
 Dependencies use caret ranges in `pubspec.yaml` and are locked in
 `pubspec.lock`. The lock file is tracked.
 
+`background_downloader` and `connectivity_plus` also come in through
+`flutter_edge_ai`, which downloads with `requiresWiFi: false`. The app depends
+on them directly to set `RequireWiFi.forAllTasks` before each model download
+and to show when a download waits for Wi-Fi. Check both when you upgrade
+`flutter_edge_ai`.
+
 ## Native config
 
 - Android: `applicationId` and `namespace` are `com.mushir.app`. The

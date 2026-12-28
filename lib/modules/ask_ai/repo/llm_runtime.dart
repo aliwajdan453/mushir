@@ -4,9 +4,10 @@ import '../models/llm_types.dart';
 abstract interface class LlmRuntime {
   List<LlmModelInfo> get models;
 
-  String get defaultModelId;
+  /// Backends this phone can try for [modelId]; never empty.
+  List<AskAiBackend> backendsFor(String modelId, {int? ramGb});
 
-  AskAiBackend get defaultBackend;
+  AskAiBackend defaultBackendFor(String modelId, {int? ramGb});
 
   String get platform;
 
@@ -19,11 +20,14 @@ abstract interface class LlmRuntime {
 
   Future<bool> isInstalled(String modelId);
 
-  /// Downloads when missing and activates the model. Throws [LlmException].
+  /// Downloads if missing, Wi-Fi only, then activates. Throws [LlmException].
   Future<void> install(String modelId, void Function(int percent) onProgress);
 
   /// Ends the running [install] with [LlmDownloadCancelled]; no-op otherwise.
   void cancelInstall();
+
+  /// Deletes the model file; throws [LlmDeleteFailed].
+  Future<void> uninstall(String modelId);
 
   Future<LlmSession> load(String modelId, AskAiBackend backend);
 

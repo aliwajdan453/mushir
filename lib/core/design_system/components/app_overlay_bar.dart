@@ -97,7 +97,10 @@ class _AppOverlayBarState extends State<AppOverlayBar>
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpace.s8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.page,
+                vertical: AppSpace.s8,
+              ),
               child: SizedBox(
                 height: AppSpace.minTarget,
                 child: Stack(
@@ -121,11 +124,7 @@ class _AppOverlayBarState extends State<AppOverlayBar>
                     if (widget.actions.isNotEmpty)
                       Align(
                         alignment: Alignment.centerRight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: AppSpace.s8,
-                          children: widget.actions,
-                        ),
+                        child: BarActions(widget.actions),
                       ),
                   ],
                 ),

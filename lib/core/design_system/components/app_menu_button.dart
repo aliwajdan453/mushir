@@ -53,17 +53,7 @@ class AppMenuButton<T> extends PlatformWidget {
       builder: (context, controller, _) => Pressable(
         semanticLabel: tooltip,
         onTap: controller.isOpen ? controller.close : controller.open,
-        child: SizedBox.square(
-          dimension: AppSpace.minTarget,
-          // The dots fill the middle of the glyph; this puts them on the edge.
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Transform.translate(
-              offset: const Offset(AppSpace.s8, 0),
-              child: AppIcon(icon, size: AppSpace.s20, color: AppColors.ink),
-            ),
-          ),
-        ),
+        child: _MenuGlyph(icon),
       ),
     );
   }
@@ -72,7 +62,8 @@ class AppMenuButton<T> extends PlatformWidget {
   Widget buildMaterial(BuildContext context) {
     return PopupMenuButton<T>(
       tooltip: tooltip,
-      icon: AppIcon(icon, size: AppSpace.s20, color: AppColors.ink),
+      padding: EdgeInsets.zero,
+      splashRadius: AppSpace.minTarget / 2,
       onSelected: onSelected,
       itemBuilder: (_) => [
         for (final item in items)
@@ -86,6 +77,26 @@ class AppMenuButton<T> extends PlatformWidget {
             ),
           ),
       ],
+      child: _MenuGlyph(icon),
     );
   }
+}
+
+class _MenuGlyph extends StatelessWidget {
+  const _MenuGlyph(this.icon);
+
+  final AppIconData icon;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: AppSpace.minTarget,
+    // The dots fill the middle of the glyph; this puts them on the edge.
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: Transform.translate(
+        offset: const Offset(AppSpace.s8, 0),
+        child: AppIcon(icon, size: AppSpace.s20, color: AppColors.ink),
+      ),
+    ),
+  );
 }

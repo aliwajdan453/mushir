@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:movies_app/core/database/ai_sessions_database.dart';
 import 'package:movies_app/core/design_system/foundations/app_colors.dart';
+import 'package:movies_app/core/device/device_info_provider.dart';
+import 'package:movies_app/core/device/network_info_provider.dart';
 import 'package:movies_app/core/router/route_paths.dart';
 import 'package:movies_app/core/router/routes.dart';
 import 'package:movies_app/modules/ask_ai/models/ask_ai_state.dart';
@@ -62,6 +64,8 @@ void main() {
 
   List<Override> extra() => [
     llmRuntimeProvider.overrideWithValue(runtime),
+    deviceInfoProvider.overrideWithValue(FakeDeviceInfo()),
+    networkInfoProvider.overrideWithValue(FakeNetworkInfo()),
     aiSessionRepositoryProvider.overrideWith(
       (ref) async => AiSessionRepository(db),
     ),
@@ -151,9 +155,8 @@ void main() {
       expect(find.text('Ask AI'), findsWidgets);
       expect(find.text('Alpha'), findsOneWidget);
       expect(find.text('Beta'), findsOneWidget);
-      expect(find.textContaining('Needs a phone with 8 GB'), findsOneWidget);
       expect(find.text('Run on'), findsOneWidget);
-      expect(find.textContaining('GPU is faster'), findsOneWidget);
+      expect(find.textContaining('GPU can be faster'), findsOneWidget);
       expect(find.text('Download and load · 315 MB'), findsOneWidget);
       expect(find.text('Movies'), findsNothing);
       expect(find.text('Shows'), findsNothing);
@@ -180,7 +183,15 @@ void main() {
       await tester.pump();
       await frames(tester);
       final bar = tester.getSize(find.byKey(const ValueKey('ask-ai-progress')));
-      expect(bar, button);
+      final cancel = tester.getRect(
+        find.byKey(const ValueKey('ask-ai-cancel')),
+      );
+      expect(bar.height, button.height);
+      final pill = tester.getRect(
+        find.byKey(const ValueKey('ask-ai-progress')),
+      );
+      expect(cancel.left - pill.right, 12);
+      expect(cancel.right, button.width + 20);
       final label = tester.getRect(find.text('Loading Alpha'));
       final box = tester.getRect(find.byKey(const ValueKey('ask-ai-progress')));
       expect(label.center.dx, closeTo(box.center.dx, 2));
@@ -327,9 +338,10 @@ void main() {
         await tester.pumpAndSettle();
         final nav = tester.getRect(find.byKey(const ValueKey('home-nav')));
         final primary = tester.getRect(_primary);
-        final backend = tester.getRect(
-          find.byKey(const ValueKey('ask-ai-backend-GPU')).first,
-        );
+        final control = find.byKey(const ValueKey('ask-ai-backend-GPU')).first;
+        await tester.ensureVisible(control);
+        await tester.pumpAndSettle();
+        final backend = tester.getRect(control);
         expect(primary.overlaps(nav), isFalse);
         expect(primary.bottom, lessThanOrEqualTo(nav.top + 1));
         expect(backend.bottom, lessThanOrEqualTo(primary.top));

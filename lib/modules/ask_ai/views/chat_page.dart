@@ -28,6 +28,8 @@ void _pickModel(BuildContext context, WidgetRef ref) {
     selected: state.modelId,
     backend: state.backend,
     downloaded: state.downloaded,
+    backends: state.availableBackends,
+    ramGb: state.ramGb,
     startsNewChat: state.messages.isNotEmpty,
     onModel: (id) => model.switchTo(modelId: id),
     onBackend: (backend) => model.switchTo(backend: backend),

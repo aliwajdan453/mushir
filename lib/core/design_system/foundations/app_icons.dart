@@ -145,6 +145,10 @@ abstract final class AppIcons {
     Icons.info_outline_rounded,
   );
   static const edit = AppIconData(CupertinoIcons.pencil, Icons.edit_outlined);
+  static const trash = AppIconData(
+    CupertinoIcons.trash,
+    Icons.delete_outline_rounded,
+  );
   static const private = AppIconData(
     CupertinoIcons.lock,
     Icons.lock_outline_rounded,

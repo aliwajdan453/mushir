@@ -18,7 +18,7 @@ enum AskAiPhase {
       this == preparing || this == downloading || this == loading;
 }
 
-enum AskAiNotice { downloadFailed, loadFailed }
+enum AskAiNotice { downloadFailed, loadFailed, lowStorage, deleteFailed }
 
 @freezed
 abstract class AskAiState with _$AskAiState {
@@ -31,6 +31,18 @@ abstract class AskAiState with _$AskAiState {
     @Default(0) int downloadPercent,
     AskAiBackend? loadedBackend,
     @Default(<String>{}) Set<String> downloaded,
+
+    /// True while a download waits for Wi-Fi.
+    @Default(false) bool waitingForWifi,
+
+    /// True while a model file is being deleted; every other action waits.
+    @Default(false) bool deleting,
+
+    /// Whole GB of RAM, null when the phone does not say.
+    int? ramGb,
+    int? freeBytes,
+    @Default(<AskAiBackend>[AskAiBackend.cpu])
+    List<AskAiBackend> availableBackends,
     AskAiNotice? notice,
     int? memoryAfterLoad,
     @Default(<ChatMessage>[]) List<ChatMessage> messages,
@@ -44,14 +56,15 @@ abstract class AskAiState with _$AskAiState {
     AskAiBackend? previousBackend,
   }) = _AskAiState;
 
-  bool get busy => phase != AskAiPhase.idle && phase != AskAiPhase.ready;
+  bool get busy =>
+      deleting || (phase != AskAiPhase.idle && phase != AskAiPhase.ready);
 
   bool get loaded =>
       phase == AskAiPhase.ready || phase == AskAiPhase.generating;
 
   bool get working => phase.isWorking;
 
-  bool get canInitialize => phase == AskAiPhase.idle;
+  bool get canInitialize => phase == AskAiPhase.idle && !deleting;
 
   bool get canStop => phase == AskAiPhase.generating;
 

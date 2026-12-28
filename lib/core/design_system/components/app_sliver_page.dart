@@ -7,6 +7,9 @@ import '../foundations/app_text.dart';
 import '../foundations/platform_widget.dart';
 import 'app_bar_material.dart';
 
+const _materialTitleInset = 16.0;
+const _endPadding = EdgeInsetsDirectional.only(end: AppSpace.page);
+
 /// Scrolling page with a native collapsing bar. Not a Scaffold.
 class AppSliverPage extends PlatformWidget {
   const AppSliverPage({
@@ -56,7 +59,8 @@ class AppSliverPage extends PlatformWidget {
         SliverAppBar(
           pinned: true,
           backgroundColor: AppColors.canvas,
-          actions: actions,
+          actions: actions.isEmpty ? null : [BarActions(actions)],
+          actionsPadding: _endPadding,
         )
       else
         _MaterialTitleBar(title: title!, actions: actions),
@@ -151,9 +155,7 @@ class _CupertinoTitleBar extends StatelessWidget {
         : const Border(
             bottom: BorderSide(color: AppColors.hairline, width: 0.5),
           ),
-    trailing: actions.isEmpty
-        ? null
-        : Row(mainAxisSize: MainAxisSize.min, children: actions),
+    trailing: actions.isEmpty ? null : BarActions(actions),
     bottom: search == null ? null : _SearchBottom(search: search!),
     bottomMode: search == null ? null : NavigationBarBottomMode.automatic,
   );
@@ -176,8 +178,15 @@ class _MaterialTitleBar extends StatelessWidget {
         ),
       ),
       child: SliverAppBar.large(
-        title: Text(title),
-        actions: actions,
+        // Both title positions start 16 in; this moves them to the page margin.
+        title: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: AppSpace.page - _materialTitleInset,
+          ),
+          child: Text(title),
+        ),
+        actions: actions.isEmpty ? null : [BarActions(actions)],
+        actionsPadding: _endPadding,
         backgroundColor: AppColors.canvas,
       ),
     );
@@ -197,9 +206,12 @@ class _SmallBar extends StatelessWidget {
           bottom: false,
           child: SizedBox(
             height: AppSpace.s48,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: actions,
+            child: Padding(
+              padding: _endPadding,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [if (actions.isNotEmpty) BarActions(actions)],
+              ),
             ),
           ),
         ),

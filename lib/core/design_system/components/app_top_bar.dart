@@ -6,6 +6,7 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
 import '../foundations/platform_widget.dart';
+import 'app_bar_material.dart';
 
 const _nativeMiddleInset = 6.0;
 
@@ -63,9 +64,7 @@ class AppTopBar extends PlatformWidget implements PreferredSizeWidget {
           : title == null
           ? null
           : Text(title!),
-      trailing: actions.isEmpty
-          ? null
-          : Row(mainAxisSize: MainAxisSize.min, children: actions),
+      trailing: actions.isEmpty ? null : BarActions(actions),
     ),
   );
 
@@ -76,6 +75,7 @@ class AppTopBar extends PlatformWidget implements PreferredSizeWidget {
     backgroundColor: AppColors.canvas,
     title:
         middle ?? (title == null ? null : Text(title!, style: AppText.heading)),
-    actions: actions,
+    actions: actions.isEmpty ? null : [BarActions(actions)],
+    actionsPadding: const EdgeInsetsDirectional.only(end: AppSpace.page),
   );
 }
