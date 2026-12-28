@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
+import '../foundations/app_space.dart';
 
 final _blur = ImageFilter.blur(sigmaX: 20, sigmaY: 20);
 
@@ -43,4 +44,34 @@ class BarHairline extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Which edge of a bar a control sits on; text buttons put their glyphs on it.
+class BarEdge extends InheritedWidget {
+  const BarEdge({super.key, required this.alignment, required super.child});
+
+  final AlignmentGeometry alignment;
+
+  static AlignmentGeometry? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BarEdge>()?.alignment;
+
+  @override
+  bool updateShouldNotify(BarEdge old) => alignment != old.alignment;
+}
+
+/// Trailing bar controls, spaced apart, whose visible end edge is the box edge.
+class BarActions extends StatelessWidget {
+  const BarActions(this.actions, {super.key});
+
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => BarEdge(
+    alignment: Alignment.centerRight,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpace.s8,
+      children: actions,
+    ),
+  );
 }

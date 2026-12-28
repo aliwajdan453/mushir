@@ -5,6 +5,7 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_space.dart';
 import '../foundations/app_text.dart';
 import '../foundations/platform_widget.dart';
+import 'app_bar_material.dart';
 
 class AppTextButton extends PlatformWidget {
   const AppTextButton({
@@ -26,10 +27,14 @@ class AppTextButton extends PlatformWidget {
 
   @override
   Widget buildCupertino(BuildContext context) {
+    final edge = BarEdge.maybeOf(context);
     return CupertinoButton(
       onPressed: onPressed,
       minimumSize: _target,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12),
+      alignment: edge ?? Alignment.center,
+      padding: edge == null
+          ? const EdgeInsets.symmetric(horizontal: AppSpace.s12)
+          : EdgeInsets.zero,
       child: Text(
         label,
         style: _style.copyWith(
@@ -41,12 +46,16 @@ class AppTextButton extends PlatformWidget {
 
   @override
   Widget buildMaterial(BuildContext context) {
+    final edge = BarEdge.maybeOf(context);
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
         foregroundColor: AppColors.ink,
         minimumSize: _target,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12),
+        alignment: edge ?? Alignment.center,
+        padding: edge == null
+            ? const EdgeInsets.symmetric(horizontal: AppSpace.s12)
+            : EdgeInsets.zero,
         textStyle: _style,
       ),
       child: Text(label),

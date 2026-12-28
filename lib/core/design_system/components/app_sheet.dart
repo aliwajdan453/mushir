@@ -8,6 +8,7 @@ import '../foundations/app_space.dart';
 import '../foundations/app_springs.dart';
 import '../foundations/app_text.dart';
 import '../foundations/platform_widget.dart';
+import 'app_bar_material.dart';
 
 enum AppSheetSize { content, large }
 
@@ -292,18 +293,25 @@ class _SheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: AppSpace.s48,
-      child: NavigationToolbar(
-        centerMiddle: centered,
-        middleSpacing: AppSpace.page,
-        leading: leading,
-        trailing: trailing,
-        middle: Semantics(
-          header: true,
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.headline,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+        child: NavigationToolbar(
+          centerMiddle: centered,
+          middleSpacing: AppSpace.s12,
+          leading: leading == null
+              ? null
+              : BarEdge(alignment: Alignment.centerLeft, child: leading!),
+          trailing: trailing == null
+              ? null
+              : BarEdge(alignment: Alignment.centerRight, child: trailing!),
+          middle: Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.headline,
+            ),
           ),
         ),
       ),

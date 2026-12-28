@@ -4,9 +4,13 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:movies_app/core/design_system/components/app_circle_button.dart';
+import 'package:movies_app/core/design_system/components/app_menu_button.dart';
 import 'package:movies_app/core/design_system/components/app_overlay_bar.dart';
+import 'package:movies_app/core/design_system/components/app_sheet.dart';
 import 'package:movies_app/core/design_system/components/app_sliver_page.dart';
 import 'package:movies_app/core/design_system/components/app_tab_bar.dart';
+import 'package:movies_app/core/design_system/components/app_text_button.dart';
 import 'package:movies_app/core/design_system/components/app_top_bar.dart';
 import 'package:movies_app/core/design_system/foundations/app_icons.dart';
 import 'package:movies_app/core/design_system/foundations/app_space.dart';
@@ -404,6 +408,214 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }, variant: _variant);
+
+  group('bar margins', () {
+    const circle = ValueKey('circle');
+    const second = ValueKey('second');
+    const menu = ValueKey('menu');
+
+    Widget circleButton(Key key) => AppCircleButton(
+      key: key,
+      icon: AppIcons.filter,
+      semanticLabel: 'c',
+      onPressed: () {},
+    );
+
+    Widget menuButton() => AppMenuButton<int>(
+      key: menu,
+      icon: AppIcons.more,
+      tooltip: 'More',
+      items: const [AppMenuItem(value: 1, label: 'One')],
+      onSelected: (_) {},
+    );
+
+    Future<double> pump(WidgetTester tester, Widget home) async {
+      useSmallScreen(tester);
+      await tester.pumpWidget(_app(home));
+      await tester.pumpAndSettle();
+      return 375;
+    }
+
+    Widget titled(List<Widget> actions) => Scaffold(
+      body: AppSliverPage(
+        title: 'Library',
+        actions: actions,
+        slivers: const [],
+      ),
+    );
+
+    void expectTarget(WidgetTester tester, Finder finder) {
+      final size = tester.getSize(finder);
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
+    }
+
+    testWidgets('circle button fill ends on the page margin', (tester) async {
+      final w = await pump(tester, titled([circleButton(circle)]));
+      expect(tester.getRect(find.byKey(circle)).right, w - AppSpace.page);
+      expectTarget(tester, find.byKey(circle));
+    }, variant: _variant);
+
+    testWidgets('menu button dots end on the page margin', (tester) async {
+      var w = await pump(tester, titled([menuButton()]));
+      expect(tester.getRect(find.byKey(menu)).right, w - AppSpace.page);
+      expectTarget(tester, find.byKey(menu));
+      final dots = tester.getRect(find.byType(AppIcon).last);
+      expect(dots.right, w - AppSpace.page + AppSpace.s8);
+
+      w = await pump(
+        tester,
+        Scaffold(
+          appBar: AppTopBar(title: 'Top', actions: [menuButton()]),
+        ),
+      );
+      expect(tester.getRect(find.byKey(menu)).right, w - AppSpace.page);
+    }, variant: _variant);
+
+    testWidgets('menu popup opens on screen', (tester) async {
+      await pump(tester, titled([menuButton()]));
+      await tester.tap(find.byKey(menu));
+      await tester.pumpAndSettle();
+      final item = tester.getRect(find.text('One'));
+      expect(item.right, lessThanOrEqualTo(375));
+      expect(item.left, greaterThanOrEqualTo(0));
+    }, variant: _variant);
+
+    testWidgets('two actions do not touch', (tester) async {
+      for (final page in [
+        titled([circleButton(circle), circleButton(second)]),
+        Scaffold(
+          appBar: AppTopBar(
+            title: 'Top',
+            actions: [circleButton(circle), circleButton(second)],
+          ),
+        ),
+      ]) {
+        final w = await pump(tester, page);
+        final a = tester.getRect(find.byKey(circle));
+        final b = tester.getRect(find.byKey(second));
+        expect(a.right, lessThan(b.left));
+        expect(b.right, w - AppSpace.page);
+      }
+    }, variant: _variant);
+
+    testWidgets('text button in an untitled page ends on the margin', (
+      tester,
+    ) async {
+      final w = await pump(
+        tester,
+        Scaffold(
+          body: AppSliverPage(
+            actions: [AppTextButton(label: 'Skip', onPressed: () {})],
+            slivers: [_rows(3)],
+          ),
+        ),
+      );
+      expect(tester.getRect(find.text('Skip')).right, w - AppSpace.page);
+      expectTarget(tester, find.byType(AppTextButton));
+    }, variant: _variant);
+
+    testWidgets('untitled page keeps menu and circle on the margin', (
+      tester,
+    ) async {
+      final w = await pump(
+        tester,
+        Scaffold(
+          body: AppSliverPage(
+            actions: [circleButton(circle), menuButton()],
+            slivers: [_rows(3)],
+          ),
+        ),
+      );
+      expect(tester.getRect(find.byKey(menu)).right, w - AppSpace.page);
+      expect(
+        tester.getRect(find.byKey(circle)).right,
+        lessThan(tester.getRect(find.byKey(menu)).left),
+      );
+    }, variant: _variant);
+
+    testWidgets('overlay bar circles sit on the margin', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final w = await pump(
+        tester,
+        Scaffold(
+          body: Stack(
+            children: [
+              ListView(controller: controller),
+              AppOverlayBar(
+                scroll: controller,
+                revealOffset: 100,
+                title: 'Heat',
+                actions: [circleButton(circle), circleButton(second)],
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('detail-back'))).left,
+        AppSpace.page,
+      );
+      expect(tester.getRect(find.byKey(second)).right, w - AppSpace.page);
+      expect(
+        tester.getRect(find.byKey(circle)).right,
+        lessThan(tester.getRect(find.byKey(second)).left),
+      );
+    }, variant: _variant);
+
+    testWidgets('sheet header text buttons end on the margin', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      final w = await pump(
+        tester,
+        Scaffold(
+          body: AppSheetPage(
+            title: 'Filter',
+            controller: controller,
+            leading: AppTextButton(label: 'Reset', onPressed: () {}),
+            trailing: AppTextButton(label: 'Done', onPressed: () {}),
+            slivers: const [],
+          ),
+        ),
+      );
+      expect(tester.getRect(find.text('Reset')).left, AppSpace.page);
+      expect(tester.getRect(find.text('Done')).right, w - AppSpace.page);
+    }, variant: _variant);
+
+    testWidgets('android titles start on the page margin', (tester) async {
+      await pump(tester, titled([circleButton(circle)]));
+      final texts = find.text('Library');
+      for (var i = 0; i < texts.evaluate().length; i++) {
+        expect(tester.getRect(texts.at(i)).left, AppSpace.page);
+      }
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < texts.evaluate().length; i++) {
+        expect(tester.getRect(texts.at(i)).left, AppSpace.page);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('320 wide at 2x text does not overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            appBar: AppTopBar(
+              title: 'Top',
+              actions: [circleButton(circle), menuButton()],
+            ),
+            body: titled([circleButton(second), menuButton()]),
+          ),
+          scale: 2,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }, variant: _variant);
+  });
 
   testWidgets('tab bar reports taps on the active tab', (tester) async {
     useSmallScreen(tester);
