@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:movies_app/modules/ask_ai/models/ask_ai_prompt.dart';
 import 'package:movies_app/modules/ask_ai/models/suggestion_request.dart';
 
 const _requests = [
@@ -35,6 +36,13 @@ const _requests = [
   'do you have any good war films',
   'a movie like Dune',
   'Not too scary, a family movie',
+  'Recommend one good movie',
+  'Best Christopher Nolan movies',
+  'movies with Tom Hanks',
+  'Suggest 5 romantic comedies from the 90s',
+  'Korean thrillers from the 2010s',
+  'movies like the godfather',
+  'something under 90 minutes',
 ];
 
 const _others = [
@@ -72,6 +80,8 @@ const _others = [
   'Hello',
   'ok cool',
   'another one',
+  'What is the first one you suggested about?',
+  'Tell me about the one you mentioned',
 ];
 
 void main() {
@@ -100,5 +110,36 @@ void main() {
       isFalse,
     );
     expect(isFollowUpRequest('Tell me more about the first one'), isFalse);
+  });
+
+  test('"one" is a count only with a title word, never a reference', () {
+    expect(askSuggestionCount('Recommend one good movie', AskKind.movie), 1);
+    expect(askSuggestionCount('Give me one show', AskKind.tv), 1);
+    expect(askSuggestionCount('a good comedy series', AskKind.tv), 5);
+    expect(askSuggestionCount('a good comedy', AskKind.any), 3);
+    expect(askCountOf('which one of the movies'), isNull);
+    expect(askCountOf('another one, a movie please'), isNull);
+    expect(askCountOf('the first one you suggested, the movie'), isNull);
+    expect(askCountOf('one of those movies'), isNull);
+    expect(askCountOf('Suggest 5 romantic comedies from the 90s'), 5);
+    expect(askCountOf('Suggest 1 movie'), 1);
+  });
+
+  test('the count stays between 1 and 10', () {
+    expect(askSuggestionCount('Suggest 20 movies', AskKind.movie), 10);
+    expect(askSuggestionCount('Suggest 99 movies', AskKind.movie), 10);
+    expect(askSuggestionCount('Suggest 0 movies', AskKind.movie), 5);
+  });
+
+  test('comedy, thriller and romcom nouns alone mean movies', () {
+    expect(
+      askKindOf('Suggest 5 romantic comedies from the 90s'),
+      AskKind.movie,
+    );
+    expect(askKindOf('Korean thrillers from the 2010s'), AskKind.movie);
+    expect(askKindOf('a good romcom'), AskKind.movie);
+    expect(askKindOf('thriller series'), AskKind.tv);
+    expect(askKindOf('a good comedy'), AskKind.any);
+    expect(askKindOf('a romantic comedy show'), AskKind.tv);
   });
 }

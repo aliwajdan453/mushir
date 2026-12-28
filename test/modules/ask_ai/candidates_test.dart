@@ -11,39 +11,14 @@ ReplyTitle written(String title, int? year) =>
     ReplyTitle(title: title, year: year, reason: '');
 
 void main() {
-  group('draw', () {
-    final ranked = List.generate(200, (i) => i);
-
-    test('draws 50 of the best 120, repeatably', () {
-      final a = drawCandidates(ranked, seed: 7);
-      expect(a, hasLength(50));
-      expect(a.toSet(), hasLength(50));
-      expect(a.every((i) => i < 120), isTrue);
-      expect(drawCandidates(ranked, seed: 7), a);
-      expect(drawCandidates(ranked, seed: 8), isNot(a));
-    });
-
-    test('leans to the top but is not sorted', () {
-      final a = drawCandidates(ranked, seed: 3);
-      final mean = a.reduce((x, y) => x + y) / a.length;
-      expect(mean, lessThan(60));
-      expect(a, isNot(orderedEquals([...a]..sort())));
-    });
-
-    test('a short list is kept whole', () {
-      expect(drawCandidates([1, 2, 3], seed: 1).toSet(), {1, 2, 3});
-      expect(drawCandidates(<int>[], seed: 1), isEmpty);
-    });
-
-    test('interleave alternates and keeps the rest', () {
-      expect(
-        interleave([
-          [1, 2, 3],
-          [10],
-        ]),
-        [1, 10, 2, 3],
-      );
-    });
+  test('interleave alternates and keeps the rest', () {
+    expect(
+      interleave([
+        [1, 2, 3],
+        [10],
+      ]),
+      [1, 10, 2, 3],
+    );
   });
 
   group('mapping a written title to an offered one', () {

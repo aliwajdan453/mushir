@@ -7,10 +7,12 @@ import '../../../core/design_system/components/app_text_button.dart';
 import '../../../core/design_system/foundations/app_colors.dart';
 import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_text.dart';
+import '../models/ai_action.dart';
 import '../models/markdown_text.dart';
 import '../models/session_format.dart';
 import '../models/session_stats.dart';
 import '../models/title_ref.dart';
+import 'action_line.dart';
 import 'chat_turn.dart';
 
 class TurnCard extends StatefulWidget {
@@ -85,6 +87,7 @@ class _TurnCardState extends State<TurnCard> {
               ),
               const SizedBox(height: AppSpace.s8),
               Text(turnRequest(turn), style: AppText.headline),
+              ActionLines(actions: AiAction.decode(turn.actions)),
               if (turn.reply.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.s8),
                 Text(

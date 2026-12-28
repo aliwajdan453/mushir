@@ -19,6 +19,7 @@ import 'package:movies_app/modules/ask_ai/models/session_stats.dart';
 import 'package:movies_app/modules/ask_ai/providers/ai_session_providers.dart';
 import 'package:movies_app/modules/ask_ai/providers/llm_runtime_provider.dart';
 import 'package:movies_app/modules/ask_ai/repo/ai_session_repository.dart';
+import 'package:movies_app/modules/ask_ai/repo/ask_ai_tools.dart';
 import 'package:movies_app/modules/ask_ai/view_models/ask_ai.dart';
 import 'package:movies_app/modules/ask_ai/views/ask_ai_page.dart';
 import 'package:movies_app/modules/ask_ai/views/session_detail_page.dart';
@@ -392,13 +393,15 @@ void main() {
       ]) {
         expect(find.text(text), findsOneWidget);
       }
+      session().scripts.add([
+        const FakeCall(searchToolName),
+        const FakeText('1. **Severance** - tense'),
+      ]);
       await tester.tap(find.text('Suggest 5 shows'));
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Suggest 5 shows'), findsOneWidget);
       expect(find.text('Suggest 5 movies'), findsNothing);
-      expect(session().prompts.single, contains('Suggest 5 TV shows.'));
-      await finishReply(tester, '1. **Severance** - tense');
+      expect(session().prompts.single, 'Suggest 5 shows');
       expect(find.text('Suggest 5 movies'), findsNothing);
       final turn = (await AiSessionRepository(
         db,
@@ -511,9 +514,9 @@ void main() {
     ) async {
       useSurface(tester);
       await openChat(tester);
-      await say(tester, 'Recommend a thriller');
+      await say(tester, 'hello there');
       expect(find.text('Thinking'), findsOneWidget);
-      expect(find.text('Recommend a thriller'), findsOneWidget);
+      expect(find.text('hello there'), findsOneWidget);
       session().reply!.add('Try **Heat**');
       await tester.pump();
       await frames(tester);

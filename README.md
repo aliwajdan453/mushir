@@ -134,25 +134,34 @@ Two optional tests are skipped unless you set an environment variable:
 ## Ask AI
 
 The Ask AI tab runs a small language model on the phone (LiteRT-LM through
-`flutter_edge_ai`, Android arm64 and iPhone). The tab lists four models, with
+`flutter_edge_ai`, Android arm64 and iPhone). The tab lists five models, with
 one button that downloads (once) and loads the selected one.
 When it is loaded, a chat opens: ask about movies or shows, and the model
 remembers the earlier messages of that chat. Replies render as markdown; the
-model's text never loads images or opens links. When you ask for suggestions,
-the app offers the model up to 50 unseen titles from the catalog that fit your
-request (genre, era, language, length, "like X") and your taste, and the model
-picks from that list. A reply line that names a catalog title becomes a tile
+model's text never loads images or opens links. The model can call two functions
+in the app: `search_catalog` finds unseen titles by genre, person, era, length,
+language or "like X", ranked by your watch history, and `get_title_details`
+reads one title's plot, cast and your rating. The app fills in what the model
+missed in your message, and searches by itself when the model does not. Each
+call is a line above the reply; tap it for the filters and the titles found.
+Gemma also reads your favorites, reviews and a short taste summary, which
+includes what you often mark not interested. The other models are too small to
+keep those apart from the suggestions, so they do not get them.
+What you say you dislike ("I can't stand gore") is kept for the rest of the chat and
+left out of every search; this relies on catalog keywords, so an untagged title can slip through.
+A reply line that names a catalog title becomes a tile
 with the catalog's poster, year and score; other lines stay text. The
-model name in the chat bar opens the model sheet; switching starts a new chat.
+model name in the chat bar opens the model sheet; switching starts a new chat. The
+ring beside it shows how full the model's context is; tap it for the numbers.
 Each chat is one row in `ai_sessions.sqlite` in the documents folder, separate
-from your marks, with the request, the full prompt, the reply and timings (see
+from your marks, with the request, the prompt, the model's actions, the reply and timings (see
 the info button in the chat). TMDB's API terms restrict using its data with
 machine-learning or AI applications, so settle the data source terms before
 shipping this.
 
 How a model is chosen, downloaded and removed:
 
-- Preselected by RAM: LFM2.5 350M under 6 GB, Qwen3.5 0.8B from 6 GB. A
+- Preselected by RAM: Qwen3 0.6B under 6 GB, Qwen2.5 1.5B from 6 GB. A
   suitable model that is already downloaded wins. A model that needs more RAM
   than the phone has can still be picked, after a warning.
 - Downloads use Wi-Fi only, never mobile data. If Wi-Fi drops, the download
@@ -160,10 +169,11 @@ How a model is chosen, downloaded and removed:
   Retry appears.
 - A download needs the size of the model plus 500 MB of free space.
 - The trash button on a downloaded model deletes its file. Chats stay.
-- CPU or GPU is shown only when both can run the model. Android starts on CPU
-  and offers GPU only for LFM2.5 350M on phones with 4 GB of RAM or more: on a
-  4 GB Redmi Note 11 it ran on GPU, but Qwen3 0.6B on GPU used up the memory
-  and Android closed the app.
+- CPU or GPU is shown only when both can run the model. Android runs on CPU
+  only: on a 4 GB Redmi Note 11, Qwen3 0.6B on GPU used up the memory and
+  Android closed the app.
+- LFM2.5 350M and Qwen3.5 0.8B are no longer offered, as they cannot call
+  functions. Their files are deleted the next time the engine starts.
 
 ## Data backup
 

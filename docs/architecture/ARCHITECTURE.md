@@ -91,6 +91,12 @@ to wait for that.
 loading and the tab is visible. Only `widgets/chat_markdown.dart` imports
 `gpt_markdown`.
 
+Ask AI calls: `repo/ask_ai_tools.dart` holds the functions the model may call and
+runs them, `view_models/turn_run.dart` streams one reply over its passes, and
+`models/search_merge.dart` joins the model's arguments with what
+`ask_filters.dart` read from the message. Package types stay inside
+`repo/flutter_edge_llm_runtime.dart`.
+
 `AppGate` is not a route per state. It switches between install, error,
 onboarding and home from provider state.
 

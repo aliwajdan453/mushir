@@ -6,7 +6,11 @@ final _statement = RegExp(
   r"|my\s+(?:favou?rite|top|least)\b|(?:that|it|this)\s+(?:was|is)\b"
   r"|(?:thanks|thank|thx|ok|okay|cool|nice|great|lol|wow|hello|hi|hey)\b)",
 );
-final _askVerb = RegExp(r'\b(?:suggest|recommend)\w*');
+final _askVerb = RegExp(r'\b(?:suggest|recommend)(?:s|ing|ation|ations)?\b');
+// "the one you suggested": about an earlier reply, not a new request.
+final _pastReply = RegExp(
+  r'\b(?:suggested|recommended|gave|mentioned|listed)\b',
+);
 final _askPhrase = RegExp(
   r'\bwhat (?:should|can|do) i (?:watch|see)\b'
   r'|\bsomething (?:\w+ )?to watch\b'
@@ -34,6 +38,7 @@ const _followUpWords = 5;
 bool isSuggestionRequest(String message, {bool afterSuggestion = false}) {
   final text = message.toLowerCase().trim();
   if (_statement.hasMatch(text)) return false;
+  if (_factQuestion.hasMatch(text) && _pastReply.hasMatch(text)) return false;
   if (askCountOf(text) != null ||
       _askVerb.hasMatch(text) ||
       _askPhrase.hasMatch(text) ||

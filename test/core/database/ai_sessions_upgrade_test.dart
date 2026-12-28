@@ -180,9 +180,9 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  test('upgrade sets version 3 and keeps every old value', () async {
+  test('upgrade sets version 4 and keeps every old value', () async {
     final db = openDb(path);
-    expect(await _version(db), 3);
+    expect(await _version(db), 4);
 
     final sessions = await (db.select(
       db.aiSessions,
@@ -310,7 +310,7 @@ void main() {
     open.remove(first);
 
     final second = openDb(path);
-    expect(await _version(second), 3);
+    expect(await _version(second), 4);
     final turns = await second.select(second.aiTurns).get();
     expect(turns, hasLength(4));
     expect(turns.where((t) => t.request == 'kept'), hasLength(1));
@@ -320,7 +320,7 @@ void main() {
   test('a fresh database has the same columns as an upgraded one', () async {
     final upgraded = openDb(path);
     final fresh = openDb('${dir.path}/fresh.sqlite');
-    expect(await _version(fresh), 3);
+    expect(await _version(fresh), 4);
     for (final table in ['ai_sessions', 'ai_turns']) {
       expect(
         await _columns(upgraded, table),
@@ -335,12 +335,12 @@ void main() {
   });
 
   test(
-    'a version 2 file upgrades to 3, keeps rows and gets the index',
+    'a version 2 file upgrades to 4, keeps rows and gets the index',
     () async {
       final v2 = '${dir.path}/v2.sqlite';
       _seedV2(v2);
       final db = openDb(v2);
-      expect(await _version(db), 3);
+      expect(await _version(db), 4);
       expect(await db.select(db.aiSessions).get(), hasLength(2));
       expect(await db.select(db.aiTurns).get(), hasLength(3));
       expect(await _indexes(db), contains('ai_turns_session'));
@@ -357,5 +357,61 @@ void main() {
         reason: p,
       );
     }
+  });
+
+  test('a version 3 file upgrades to 4, keeps rows, actions null', () async {
+    final v3 = '${dir.path}/v3.sqlite';
+    _seedV2(v3);
+    final r = raw.sqlite3.open(v3);
+    r.execute('CREATE INDEX "ai_turns_session" ON "ai_turns" ("session_id")');
+    r.execute('PRAGMA user_version = 3');
+    r.close();
+    final db = openDb(v3);
+    expect(await _version(db), 4);
+    final turns = await db.select(db.aiTurns).get();
+    expect(turns, hasLength(3));
+    expect(turns.map((t) => t.actions), everyElement(isNull));
+    expect(turns.map((t) => t.reply), contains(_emoji));
+    expect(await _indexes(db), contains('ai_turns_session'));
+  });
+
+  test('actions column saves and reads back; fresh has it', () async {
+    final db = openDb('${dir.path}/fresh.sqlite');
+    expect(
+      (await _columns(db, 'ai_turns')).any((c) => c.startsWith('actions|')),
+      isTrue,
+    );
+    final sid = await db
+        .into(db.aiSessions)
+        .insert(
+          AiSessionsCompanion.insert(
+            uid: 'x',
+            startedAt: _t1,
+            modelId: 'm',
+            modelFile: 'f',
+            modelSizeBytes: 1,
+            requestedBackend: 'cpu',
+            platform: 'ios',
+            osVersion: '18',
+          ),
+        );
+    await db
+        .into(db.aiTurns)
+        .insert(
+          AiTurnsCompanion.insert(
+            sessionId: sid,
+            createdAt: _t1,
+            mediaType: 'movie',
+            actions: const Value('[{"type":"search"}]'),
+            prompt: 'p',
+            contextTitles: '[]',
+            status: 'done',
+            maxOutputTokens: 1,
+          ),
+        );
+    expect(
+      (await db.select(db.aiTurns).getSingle()).actions,
+      '[{"type":"search"}]',
+    );
   });
 }

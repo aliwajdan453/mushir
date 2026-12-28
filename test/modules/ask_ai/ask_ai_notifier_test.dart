@@ -8,18 +8,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:movies_app/core/database/ai_sessions_database.dart';
 import 'package:movies_app/core/device/device_info_provider.dart';
 import 'package:movies_app/core/device/network_info_provider.dart';
+import 'package:movies_app/modules/ask_ai/models/ai_action.dart';
 import 'package:movies_app/modules/ask_ai/models/ask_ai_prompt.dart';
 import 'package:movies_app/modules/ask_ai/models/ask_ai_state.dart';
 import 'package:movies_app/modules/ask_ai/models/chat_message.dart';
 import 'package:movies_app/modules/ask_ai/models/llm_types.dart';
 import 'package:movies_app/modules/ask_ai/models/model_fit.dart';
+import 'package:movies_app/modules/ask_ai/models/search_result.dart';
 import 'package:movies_app/modules/ask_ai/models/session_stats.dart';
-import 'package:movies_app/modules/ask_ai/models/title_ref.dart';
 import 'package:movies_app/modules/ask_ai/providers/ai_session_providers.dart';
 import 'package:movies_app/modules/ask_ai/providers/llm_runtime_provider.dart';
 import 'package:movies_app/modules/ask_ai/repo/ai_session_repository.dart';
+import 'package:movies_app/modules/ask_ai/repo/ask_ai_tools.dart';
 import 'package:movies_app/modules/ask_ai/view_models/ask_ai.dart';
 import 'package:movies_app/modules/ask_ai/view_models/ask_ai_live.dart';
+import 'package:movies_app/shared/titles/models/taste_profile.dart';
 import 'package:movies_app/shared/titles/models/title_view.dart';
 import 'package:movies_app/shared/titles/providers/title_repository_provider.dart';
 
@@ -32,14 +35,17 @@ class _Rig {
     List<TitleView>? suggestions,
     FakeDeviceInfo? device,
     FakeNetworkInfo? network,
+    FakeTitles? titles,
   }) : runtime = runtime ?? FakeLlmRuntime(),
        device = device ?? FakeDeviceInfo(),
        network = network ?? FakeNetworkInfo(),
-       titles = FakeTitles(
-         watched ?? [fakeTitle(1, watched: true, rating: 5)],
-         suggestions:
-             suggestions ?? [for (var i = 11; i <= 14; i++) fakeTitle(i)],
-       ),
+       titles =
+           titles ??
+           FakeTitles(
+             watched ?? [fakeTitle(1, watched: true, rating: 5)],
+             suggestions:
+                 suggestions ?? [for (var i = 11; i <= 14; i++) fakeTitle(i)],
+           ),
        db = AiSessionsDatabase(NativeDatabase.memory()) {
     repo = AiSessionRepository(db);
     container = ProviderContainer(
@@ -48,7 +54,7 @@ class _Rig {
         deviceInfoProvider.overrideWithValue(this.device),
         networkInfoProvider.overrideWithValue(this.network),
         aiSessionRepositoryProvider.overrideWith((ref) async => repo),
-        titleRepositoryProvider.overrideWith((ref) async => titles),
+        titleRepositoryProvider.overrideWith((ref) async => this.titles),
       ],
     );
     container.listen(askAiProvider, (_, _) {});
@@ -184,24 +190,33 @@ void main() {
     }
   }
 
+  /// A scripted turn: the model does [steps], then the app waits for it.
+  Future<void> ask(String text, List<FakeStep> steps) {
+    rig.runtime.sessions.single.scripts.add(steps);
+    return rig.notifier.send(text);
+  }
+
+  List<FakeStep> searching([
+    Map<String, Object?> args = const {},
+    String text = 'Title 11 (2021) - ok',
+  ]) => [FakeCall(searchToolName, args), FakeText(text)];
+
+  Future<AiTurn> lastTurn() async => (await rig.records()).single.turns.last;
+
   test('a message saves a running turn, then completes it', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 5 movies');
+    final work = rig.notifier.send('Tell me about Heat');
     await pumpEventQueue();
     var turn = (await rig.records()).single.turns.single;
     expect(turn.status, TurnStatus.running);
-    expect(turn.request, 'Suggest 5 movies');
-    expect(turn.mediaType, 'movie');
+    expect(turn.request, 'Tell me about Heat');
+    expect(turn.mediaType, 'any');
     expect(turn.prompt, startsWith(askAiInstruction));
-    expect(turn.prompt, contains('Choose only from this list:'));
-    expect(turn.prompt, contains('- Title 11 (2021)'));
-    expect(turn.prompt, contains('Pick 5 different titles from the list.'));
-    final offered = jsonDecode(turn.contextTitles) as List<dynamic>;
-    expect(offered, hasLength(4));
-    expect((offered.first as Map)['candidate'], isTrue);
+    expect(turn.prompt, endsWith('Tell me about Heat'));
+    expect(jsonDecode(turn.contextTitles), isEmpty);
     final session = rig.runtime.sessions.single;
-    expect(rig.state.messages.single.text, 'Suggest 5 movies');
+    expect(rig.state.messages.single.text, 'Tell me about Heat');
     session.reply!.add('Heat (1995) - tense');
     await pumpEventQueue();
     expect(rig.container.read(askAiReplyProvider), 'Heat (1995) - tense');
@@ -214,36 +229,722 @@ void main() {
     expect(turn.inputTokens, 120);
     expect(turn.tokensEstimated, isFalse);
     expect(turn.memoryPeakBytes, 900);
+    expect(turn.actions, isNull);
     expect(rig.state.phase, AskAiPhase.ready);
     expect(rig.state.messages.map((m) => m.fromUser), [true, false]);
     expect(rig.state.messages.last.text, 'Heat (1995) - tense');
     expect(rig.container.read(askAiReplyProvider), '');
     expect(session.instructions.single, askAiInstruction);
-    expect(session.prompts.single, isNot(contains('Hint')));
+    expect(session.prompts.single, 'Tell me about Heat');
+  });
+
+  test('the chat opens with both functions', () async {
+    rig = _Rig();
+    await rig.ready();
+    await reply('hello');
+    final tools = rig.runtime.sessions.single.toolLists.single;
+    expect(tools.map((t) => t.name), [searchToolName, detailsToolName]);
+  });
+
+  test('the model searches and the turn keeps what it did', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask(
+      'Suggest 2 movies',
+      searching({
+        'kind': 'movie',
+        'genres': ['drama'],
+      }, '- **Title 11** (2021) - fine'),
+    );
+    final session = rig.runtime.sessions.single;
+    expect(session.prompts.single, 'Suggest 2 movies');
+    final result = session.toolResults.single;
+    expect(result['found'], 4);
+    expect((result['titles']! as List).first, startsWith('**Title 11**'));
+    expect(result['answer_format'], contains(askAiPickLine(2)));
+    expect(result.containsKey('user_taste'), isFalse);
+    final message = rig.state.messages.last;
+    expect(message.text, '- **Title 11** (2021) - fine');
+    expect(message.candidates, hasLength(4));
+    final action = message.actions.single;
+    expect(action.type, AiAction.searchType);
+    expect(action.outcome, AiActionOutcome.done);
+    expect(action.count, 4);
+    expect(action.byApp, isFalse);
+    expect(action.durationMs, isNotNull);
+    expect(action.args['genres'], ['drama']);
+    final turn = await lastTurn();
+    expect(AiAction.decode(turn.actions), [action]);
+    expect(turn.prompt, startsWith(askAiInstruction));
+    expect(jsonDecode(turn.contextTitles), hasLength(4));
+    expect(rig.container.read(askAiActionsProvider), isEmpty);
+    expect(rig.titles.asked.first.genreGroups, [
+      [18],
+    ]);
+  });
+
+  test(
+    'the user taste goes to the model, and only when there is some',
+    () async {
+      rig = _Rig(
+        titles: FakeTitles(
+          const [],
+          suggestions: [fakeTitle(11)],
+          liked: [fakeTitle(5, name: 'Heat')],
+          reviewed: [
+            fakeTitle(6, name: 'Alien', rating: 5, review: 'Dread, in space.'),
+          ],
+        ),
+      );
+      await rig.ready();
+      await ask('Suggest a movie', searching());
+      final taste =
+          rig.runtime.sessions.single.toolResults.single['user_taste']!
+              as Map<String, Object?>;
+      expect(taste[likedKey], ['Heat']);
+      expect(taste['reviews'], [
+        {'title': 'Alien', 'rating': 5, 'text': 'Dread, in space.'},
+      ]);
+    },
+  );
+
+  group('a reply that names no offered title', () {
+    Future<_Rig> turn(String name, String text, {String? second}) async {
+      rig = _Rig(suggestions: [fakeTitle(11, name: name)]);
+      await rig.ready();
+      final session = rig.runtime.sessions.single;
+      session.scripts.add(searching({}, text));
+      if (second != null) session.scripts.add([FakeText(second)]);
+      await rig.notifier.send('Suggest a movie');
+      return rig;
+    }
+
+    test('is asked again once, and the action says why', () async {
+      await turn(
+        'Heat',
+        'I found a few titles that might appeal to you. Would you like to '
+            'see details?',
+        second: '**Heat** (2021) - tense',
+      );
+      expect(rig.runtime.sessions.single.prompts, hasLength(2));
+      final message = rig.state.messages.last;
+      expect(message.text, '**Heat** (2021) - tense');
+      expect(message.actions.single.note, 'Reply named no titles, asked again');
+    });
+
+    test('a plain mention counts as naming it', () async {
+      await turn(
+        'Beetlejuice Beetlejuice',
+        'I chose "Beetlejuice Beetlejuice" (2021).',
+      );
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+      await turn('Toy Story', 'Toy Story (2021)');
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+      await turn('Toy Story', 'toy story is a great pick');
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+    });
+
+    test('a short or common word needs a year, quotes or bold', () async {
+      await turn(
+        'It',
+        'It is a good night for a movie.',
+        second: '**It** (2021) - ok',
+      );
+      expect(rig.runtime.sessions.single.prompts, hasLength(2));
+      await turn('Dark', 'Something dark and tense.', second: '"Dark" (2021)');
+      expect(rig.runtime.sessions.single.prompts, hasLength(2));
+      await turn('It', 'I chose **It** for you.');
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+      await turn('Dark', 'Try "Dark".');
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+      await turn('Dark', 'Dark (2021) is good.');
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+    });
+  });
+
+  group('dislikes last for the chat', () {
+    Future<void> goreChat() async {
+      rig = _Rig();
+      await rig.ready();
+      await ask("I can't stand gore", [const FakeText('Noted.')]);
+    }
+
+    test('a later search leaves out the keywords, and says so', () async {
+      await goreChat();
+      rig.titles.asked.clear();
+      await ask('Suggest 3 scary comedy movies from the 2010s', searching());
+      expect(rig.titles.asked.length, greaterThan(1));
+      for (final q in rig.titles.asked) {
+        expect(q.excludedKeywords, contains('gore'), reason: '$q');
+        expect(q.excludedKeywords, contains('slasher'));
+      }
+      final result = rig.runtime.sessions.single.toolResults.single;
+      expect(
+        result['note'],
+        contains('Titles with gore were left out, as the user asked.'),
+      );
+      final action = rig.state.messages.last.actions.single;
+      expect(action.args['avoiding'], ['gore']);
+      expect(action.label, contains('no gore'));
+      expect(action.note ?? '', isNot(contains('App added')));
+    });
+
+    test('the fallback search avoids them too', () async {
+      await goreChat();
+      rig.titles.asked.clear();
+      rig.runtime.sessions.single.scripts.add([const FakeText('Picked.')]);
+      await ask('Suggest 3 scary movies', [const FakeText('Here you go.')]);
+      expect(rig.titles.asked, isNotEmpty);
+      expect(
+        rig.titles.asked.every((q) => q.excludedKeywords.contains('gore')),
+        isTrue,
+      );
+    });
+
+    test('a disliked genre is excluded for the chat', () async {
+      rig = _Rig();
+      await rig.ready();
+      await ask("I don't like romance", [const FakeText('Noted.')]);
+      rig.titles.asked.clear();
+      await ask('Suggest 3 movies', searching());
+      expect(
+        rig.titles.asked.every((q) => q.excludedGenres.contains(10749)),
+        isTrue,
+      );
+    });
+
+    test('an unknown genre or a title is no rule', () async {
+      rig = _Rig();
+      await rig.ready();
+      await ask('I hate musicals', [const FakeText('Noted.')]);
+      // The app reads "like The Notebook" as a request, so it searches too.
+      rig.runtime.sessions.single.scripts.add([const FakeText('Again.')]);
+      await ask("I don't like The Notebook", [const FakeText('Noted.')]);
+      rig.titles.asked.clear();
+      await ask('Suggest 3 movies', searching());
+      final q = rig.titles.asked.first;
+      expect(q.excludedKeywords, isEmpty);
+      expect(q.excludedGenres, isEmpty);
+      expect(rig.state.messages.last.actions.single.args['avoiding'], isNull);
+    });
+
+    test('taking it back, or asking for it, removes it', () async {
+      await goreChat();
+      await ask('Gore is fine', [const FakeText('Ok.')]);
+      rig.titles.asked.clear();
+      await ask('Suggest 3 movies', searching());
+      expect(rig.titles.asked.first.excludedKeywords, isEmpty);
+      await ask("I can't stand gore", [const FakeText('Noted.')]);
+      rig.titles.asked.clear();
+      await ask('Suggest a gory movie', searching());
+      expect(rig.titles.asked.first.excludedKeywords, isEmpty);
+    });
+
+    test('a new chat forgets them', () async {
+      await goreChat();
+      await rig.notifier.newChat();
+      rig.titles.asked.clear();
+      await ask('Suggest 3 movies', searching());
+      expect(rig.titles.asked.first.excludedKeywords, isEmpty);
+    });
+
+    test('a request with a dislike is searched as normal', () async {
+      rig = _Rig();
+      await rig.ready();
+      await ask(
+        'I hate gore, suggest something scary',
+        searching({
+          'genres': ['horror'],
+        }),
+      );
+      final session = rig.runtime.sessions.single;
+      expect(session.toolResults.single['found'], isNotNull);
+      expect(rig.titles.asked.first.excludedKeywords, contains('gore'));
+      expect(rig.titles.asked.first.genreGroups, [
+        [27],
+      ]);
+    });
+
+    test('a bare dislike gets a note, no search and no action', () async {
+      rig = _Rig();
+      await rig.ready();
+      await ask(
+        "I can't stand gore",
+        searching({
+          'genres': ['horror'],
+        }),
+      );
+      final result = rig.runtime.sessions.single.toolResults.single;
+      expect(result['note'], contains('Do not suggest titles'));
+      expect(result['note'], contains('gore'));
+      expect(result.containsKey('titles'), isFalse);
+      expect(rig.titles.asked, isEmpty);
+      expect(rig.state.messages.last.actions, isEmpty);
+      expect(rig.runtime.sessions.single.prompts, hasLength(1));
+    });
+  });
+
+  test('a model that cannot use taste gets titles only', () async {
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        liked: [fakeTitle(5, name: 'Heat')],
+        reviewed: [fakeTitle(6, name: 'Alien', rating: 5, review: 'Dread.')],
+      ),
+    );
+    await rig.notifier.selectModel('b');
+    await rig.ready();
+    await ask('Suggest a movie', searching());
+    final result = rig.runtime.sessions.single.toolResults.single;
+    expect(result.containsKey('user_taste'), isFalse);
+    expect(result.containsKey('user_profile'), isFalse);
+    expect(rig.titles.likedCalls, 0);
+  });
+
+  test('the typed number wins over the model count', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Suggest 3 movies', searching({'count': 8}));
+    final format =
+        rig.runtime.sessions.single.toolResults.single['answer_format']!
+            as String;
+    expect(format, startsWith(askAiPickLine(3)));
+  });
+
+  test('a details call reads one title and offers it', () async {
+    final heat = fakeTitle(5, name: 'Heat', review: 'Tense.', rating: 4);
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        catalog: {'Heat': heat},
+      ),
+    );
+    await rig.ready();
+    await ask('Who is in Heat?', [
+      const FakeCall(detailsToolName, {'title': 'Heat'}),
+      const FakeText('Al Pacino.'),
+    ]);
+    final session = rig.runtime.sessions.single;
+    final result = session.toolResults.single;
+    expect(result['title'], 'Heat');
+    expect(result['your_rating'], 4);
+    expect(result['your_review'], 'Tense.');
+    final message = rig.state.messages.last;
+    expect(message.actions.single.type, AiAction.detailsType);
+    expect(message.actions.single.outcome, AiActionOutcome.done);
+    expect(message.candidates.single.title, 'Heat');
+    expect(rig.titles.asked, isEmpty);
+  });
+
+  test('a title that is not there is told so', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Who is in Nothing?', [
+      const FakeCall(detailsToolName, {'title': 'Nothing'}),
+      const FakeText('Sorry.'),
+    ]);
+    final session = rig.runtime.sessions.single;
+    expect(session.toolResults.single, {'error': 'not in the catalog'});
+    expect(
+      rig.state.messages.last.actions.single.outcome,
+      AiActionOutcome.empty,
+    );
+  });
+
+  test('the fallback drops the reply and sends the found titles', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([const FakeText('Alien and Heat')])
+      ..add([const FakeText('- **Title 11** (2021) - fine')]);
+    await rig.notifier.send('Suggest 2 movies');
+    expect(session.prompts, hasLength(2));
+    expect(session.prompts.last, startsWith('Suggest 2 movies'));
+    expect(session.prompts.last, contains('Choose only from this list:'));
+    expect(session.prompts.last, contains('- **Title 11** (2021)'));
+    expect(session.prompts.last, contains(askAiPickLine(2)));
+    expect(session.forgetCalls, 1);
+    expect(session.remembered, [null, 'Suggest 2 movies']);
+    final message = rig.state.messages.last;
+    expect(message.text, '- **Title 11** (2021) - fine');
+    final action = message.actions.single;
+    expect(action.byApp, isTrue);
+    expect(action.note, 'Model did not search');
+    expect(action.label, startsWith('Model did not search'));
+    final turn = await lastTurn();
+    expect(turn.prompt, contains('Choose only from this list:'));
+    expect(turn.reply, '- **Title 11** (2021) - fine');
+    // The dropped reply is not in the history; the request is.
+    expect(session.memory.replay.map((e) => e.user), ['Suggest 2 movies']);
+    expect(session.memory.replay.single.reply, isNot(contains('Alien')));
+  });
+
+  test('a reply that is dropped never reaches the screen', () async {
+    rig = _Rig();
+    await rig.ready();
+    final seen = <String>[];
+    rig.container.listen(askAiReplyProvider, (_, next) => seen.add(next));
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([const FakeText('Alien and Heat')])
+      ..add([const FakeText('Real answer')]);
+    await rig.notifier.send('Suggest 2 movies');
+    expect(seen.where((t) => t.contains('Alien')), isEmpty);
+    expect(seen, contains('Real answer'));
+  });
+
+  test('a question is not searched for by the app', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Who directed Heat?', [const FakeText('Michael Mann.')]);
+    final session = rig.runtime.sessions.single;
+    expect(session.prompts, ['Who directed Heat?']);
+    expect(rig.state.messages.last.actions, isEmpty);
+    expect(rig.titles.asked, isEmpty);
+  });
+
+  test('the model arguments are cleaned before the search', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask(
+      'Suggest 3 Korean shows',
+      searching({
+        'kind': 'Shows',
+        'genres': 'Scary, nonsense',
+        'year_from': '2020',
+        'year_to': 3000,
+        'max_minutes': '90',
+        'language': 'Korean',
+        'keywords': 'ghost, any',
+      }),
+    );
+    final query = rig.titles.asked.first;
+    expect(query.type, 'tv');
+    expect(query.yearFrom, 2020);
+    expect(query.yearTo, isNull);
+    expect(query.language, 'ko');
+    expect(query.keywords, containsAll(['ghost']));
+    final args = rig.state.messages.last.actions.single.args;
+    expect(args['genres'], ['horror']);
+    expect(args['kind'], 'tv');
+    expect(args['language'], 'korean');
+  });
+
+  test('a search with no arguments uses what the request says', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Suggest 3 scary Korean movies from 2010', searching());
+    final query = rig.titles.asked.first;
+    expect(query.genreGroups, [
+      [27],
+    ]);
+    expect(query.language, 'ko');
+    expect(query.yearFrom, 2010);
+    final action = rig.state.messages.last.actions.single;
+    expect(action.byApp, isTrue);
+    expect(action.note, 'Model searched without filters');
+  });
+
+  test('a follow-up without arguments keeps the earlier filters', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Suggest 3 scary Korean movies from 2010', searching());
+    await ask('something shorter', searching());
+    final next = rig.titles.asked.firstWhere((q) => q.maxRuntime == 99);
+    expect(next.maxRuntime, 99);
+    expect(next.language, 'ko');
+    expect(next.genreGroups, [
+      [27],
+    ]);
+  });
+
+  test('a second search is allowed only after an empty one', () async {
+    rig = _Rig(suggestions: [fakeTitle(21, type: 'tv')]);
+    await rig.ready();
+    await ask('Suggest 3 scary ones', [
+      const FakeCall(searchToolName, {'kind': 'movie'}),
+      const FakeCall(searchToolName, {'kind': 'tv'}),
+      const FakeText('Title 21 fits.'),
+    ]);
+    final session = rig.runtime.sessions.single;
+    expect(session.toolResults.first['found'], 0);
+    expect(session.toolResults.last['found'], 1);
+    expect(rig.state.messages.last.actions.map((a) => a.outcome), [
+      AiActionOutcome.empty,
+      AiActionOutcome.done,
+    ]);
+    expect(session.rebuilds, [null]);
+  });
+
+  test('a repeated search is refused with data', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Suggest 3 movies', [
+      const FakeCall(searchToolName),
+      const FakeCall(searchToolName, {'kind': 'tv'}),
+      const FakeText('Title 11 fits.'),
+    ]);
+    final session = rig.runtime.sessions.single;
+    expect(session.toolResults.last['note'], contains('already searched'));
+    expect(rig.state.messages.last.actions, hasLength(1));
+    expect(rig.titles.asked, hasLength(1));
+  });
+
+  test('calls past the cap are refused', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Who is in Heat?', [
+      for (var i = 0; i < 4; i++)
+        const FakeCall(detailsToolName, {'title': 'x'}),
+      const FakeText('Title 11 (2021) fits.'),
+    ]);
+    final session = rig.runtime.sessions.single;
+    expect(session.toolResults.last['error'], contains('Too many calls'));
+    expect(rig.state.messages.last.actions, hasLength(3));
+  });
+
+  test('text before a call is not the answer', () async {
+    rig = _Rig();
+    await rig.ready();
+    final seen = <String>[];
+    rig.container.listen(askAiReplyProvider, (_, next) => seen.add(next));
+    await ask('Suggest 2 movies', [
+      const FakeText('Let me search. '),
+      ...searching({}, 'The answer: Title 11 (2021)'),
+    ]);
+    expect(rig.state.messages.last.text, 'The answer: Title 11 (2021)');
+    expect((await lastTurn()).reply, 'The answer: Title 11 (2021)');
+    expect(seen.where((t) => t.contains('Let me')), isEmpty);
+  });
+
+  test('an error in the search goes to the model and the app tries', () async {
+    final titles = FakeTitles(
+      const [],
+      suggestions: [fakeTitle(11)],
+      failSearch: true,
+    );
+    rig = _Rig(titles: titles);
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    await ask('Suggest 2 movies', searching({}, 'Sorry, nothing.'));
+    expect(session.toolResults.single['error'], contains('search failed'));
+    final actions = rig.state.messages.last.actions;
+    expect(actions.first.outcome, AiActionOutcome.failed);
+    expect(actions.first.note, 'The search failed');
+    expect(rig.state.messages.last.text, 'Sorry, nothing.');
+    expect(rig.state.phase, AskAiPhase.ready);
+  });
+
+  test('stop during a search fails the action and ends cleanly', () async {
+    rig = _Rig();
+    await rig.ready();
+    rig.titles.searchGate = Completer<void>();
+    final work = ask('Suggest 2 movies', searching());
+    await pumpEventQueue();
+    expect(
+      rig.container.read(askAiActionsProvider).single.outcome,
+      AiActionOutcome.running,
+    );
+    await rig.notifier.stop();
+    await work;
+    rig.titles.searchGate!.complete();
+    await pumpEventQueue();
+    final message = rig.state.messages.last;
+    expect(message.ending, MessageEnding.stopped);
+    expect(message.actions.single.outcome, AiActionOutcome.failed);
+    expect(message.actions.single.note, 'Stopped');
+    final turn = await lastTurn();
+    expect(turn.status, TurnStatus.stopped);
+    expect(AiAction.decode(turn.actions).single.note, 'Stopped');
+    expect(rig.runtime.sessions.single.prompts, hasLength(1));
+    expect(rig.state.phase, AskAiPhase.ready);
+    expect(rig.container.read(askAiActionsProvider), isEmpty);
+    await ask('hello', [const FakeText('Hi')]);
+    expect(rig.state.messages.last.text, 'Hi');
+  });
+
+  test('stop between two passes keeps the finished action', () async {
+    rig = _Rig();
+    await rig.ready();
+    final gate = Completer<void>();
+    final work = ask('Suggest 2 movies', [
+      const FakeCall(searchToolName),
+      FakeWait(gate),
+      const FakeText('late'),
+    ]);
+    await pumpEventQueue();
+    await rig.notifier.stop();
+    await work;
+    final message = rig.state.messages.last;
+    expect(message.ending, MessageEnding.stopped);
+    expect(message.actions.single.outcome, AiActionOutcome.done);
+    expect(rig.runtime.sessions.single.prompts, hasLength(1));
+    expect((await lastTurn()).status, TurnStatus.stopped);
+  });
+
+  test('a new chat during a search leaves nothing behind', () async {
+    rig = _Rig();
+    await rig.ready();
+    rig.titles.searchGate = Completer<void>();
+    final work = ask('Suggest 2 movies', searching());
+    await pumpEventQueue();
+    final fresh = rig.notifier.newChat();
+    await pumpEventQueue();
+    rig.titles.searchGate!.complete();
+    await Future.wait([work, fresh]);
+    expect(rig.state.messages, isEmpty);
+    expect(rig.state.phase, AskAiPhase.ready);
+    expect(rig.container.read(askAiActionsProvider), isEmpty);
+    expect(rig.container.read(askAiReplyProvider), '');
+    await ask('hello', [const FakeText('Hi')]);
+    expect(rig.state.messages.last.actions, isEmpty);
+  });
+
+  test('unload during a search ends cleanly', () async {
+    rig = _Rig();
+    await rig.ready();
+    rig.titles.searchGate = Completer<void>();
+    final work = ask('Suggest 2 movies', searching());
+    await pumpEventQueue();
+    final unloading = rig.notifier.unload();
+    await pumpEventQueue();
+    rig.titles.searchGate!.complete();
+    await Future.wait([work, unloading]);
+    expect(rig.state.phase, AskAiPhase.idle);
+    expect(rig.runtime.sessions.single.closed, isTrue);
+    final turn = await lastTurn();
+    expect(turn.status, TurnStatus.stopped);
+    expect(
+      AiAction.decode(turn.actions).single.outcome,
+      AiActionOutcome.failed,
+    );
+  });
+
+  test('hitting the call cap with no answer is said so', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Who is in Heat?', [
+      const FakeCall(detailsToolName, {'title': 'Heat'}),
+      const FakeLimit(),
+    ]);
+    final message = rig.state.messages.last;
+    expect(message.ending, MessageEnding.failed);
+    expect(message.noteText, 'The model kept searching and did not answer.');
+  });
+
+  test('earlier messages stay in the chat after a suggestion', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    await ask("I can't stand gore", [const FakeText('Noted.')]);
+    await ask('Suggest 2 movies', searching({}, '- **Title 11** (2021) - ok'));
+    await ask('thanks', [const FakeText('Welcome')]);
+    expect(session.rebuilds[0], isNull);
+    expect(session.rebuilds[1], isNull);
+    final replayed = session.rebuilds[2]!;
+    expect(replayed.map((e) => e.user), [
+      "I can't stand gore",
+      'Suggest 2 movies',
+    ]);
+    expect(replayed.last.reply, 'I suggested Title 11 (2021).');
+    expect(session.prompts[1], 'Suggest 2 movies');
+  });
+
+  test('the chat is rebuilt only after a turn that used a tool', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    await ask('hello', [const FakeText('Hi')]);
+    await ask('how are you', [const FakeText('Fine')]);
+    await ask('Who is in Heat?', [
+      const FakeCall(detailsToolName, {'title': 'x'}),
+      const FakeText('Nobody'),
+    ]);
+    await ask('and now', [const FakeText('Ok')]);
+    await ask('and again', [const FakeText('Ok')]);
+    expect(session.rebuilds.map((r) => r != null), [
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  test('a stopped reply is rebuilt from the history next time', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    final work = rig.notifier.send('hello');
+    await pumpEventQueue();
+    session.reply!.add('Par');
+    await pumpEventQueue();
+    await rig.notifier.stop();
+    await work;
+    await ask('again', [const FakeText('Ok')]);
+    expect(session.rebuilds.last, isNotNull);
+  });
+
+  test('the context use follows each reply and resets', () async {
+    rig = _Rig();
+    await rig.ready();
+    expect(rig.state.contextUsed, isNull);
+    await reply('hello');
+    expect(rig.state.contextUsed, 800);
+    expect(rig.state.contextWindow, 4096);
+    rig.runtime.sessions.single.contextUsedValue = null;
+    await reply('again');
+    expect(rig.state.contextUsed, 150);
+    await rig.notifier.newChat();
+    expect(rig.state.contextUsed, isNull);
+    expect(rig.state.contextWindow, isNull);
+    await reply('hello');
+    expect(rig.state.contextUsed, 150);
+    await rig.notifier.unload();
+    expect(rig.state.contextUsed, isNull);
+  });
+
+  test('the speed counts the answer, and the tokens add up', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask(
+      'Suggest 2 movies',
+      searching({}, 'Here you go: Title 11 (2021)'),
+    );
+    final turn = await lastTurn();
+    expect(turn.outputTokens, 30);
+    expect(turn.ttftMs, isNotNull);
+    expect(turn.tokensEstimated, isFalse);
+  });
+
+  test('the tokens of both passes of a fallback are added', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([const FakeText('Alien and Heat')])
+      ..add([const FakeText('Real answer')]);
+    await rig.notifier.send('Suggest 2 movies');
+    final turn = await lastTurn();
+    expect(turn.outputTokens, 60);
+    expect(turn.inputTokens, 240);
+    expect(turn.ttftMs, isNotNull);
   });
 
   test('one engine chat remembers every message', () async {
     rig = _Rig();
     await rig.ready();
-    await reply('What should I watch tonight?');
-    await reply('Something shorter');
+    await ask('What should I watch tonight?', searching());
+    await ask('Something shorter', searching());
     final session = rig.runtime.sessions.single;
     expect(session.instructions, hasLength(1));
-    expect(session.prompts, hasLength(2));
-    expect(session.prompts.first, contains('Choose only from'));
-    expect(session.prompts.last, startsWith('Something shorter'));
-    expect(session.prompts.last, contains('Choose only from'));
-    final turns = (await rig.records()).single.turns;
-    expect(turns.map((t) => t.request), [
+    expect(session.prompts, [
       'What should I watch tonight?',
       'Something shorter',
     ]);
-    expect(turns.first.prompt, startsWith('You are'));
-    expect(turns.last.prompt, startsWith('Something shorter'));
-    expect(jsonDecode(turns.first.contextTitles), isNotEmpty);
-    expect(jsonDecode(turns.last.contextTitles), isNotEmpty);
-    expect(turns.first.randomSeed, turns.last.randomSeed);
-    expect(rig.state.messages, hasLength(4));
   });
 
   test('the kind comes from the message and follow-ups keep it', () async {
@@ -254,26 +955,13 @@ void main() {
       ],
     );
     await rig.ready();
-    await reply('Suggest 5 shows');
-    await reply('another one');
-    await reply('show me a movie');
-    await reply('Any good comedy?');
+    await ask('Suggest 5 shows', searching({}, 'Title 11 and Title 21'));
+    await ask('another one', searching({}, 'Title 11 and Title 21'));
+    await ask('show me a movie', searching({}, 'Title 11 and Title 21'));
+    await ask('Any good comedy?', searching({}, 'Title 11 and Title 21'));
     final turns = (await rig.records()).single.turns;
     expect(turns.map((t) => t.mediaType), ['tv', 'tv', 'movie', 'movie']);
-    final prompts = rig.runtime.sessions.single.prompts;
-    expect(prompts[1], contains('Pick 1 title from the list.'));
-    expect(prompts[2], startsWith('show me a movie'));
-  });
-
-  test('a suggestion keeps only the request in the chat history', () async {
-    rig = _Rig();
-    await rig.ready();
-    await reply('Suggest 2 movies');
-    await reply('Who directed Heat?');
-    final session = rig.runtime.sessions.single;
-    expect(session.remembered, ['Suggest 2 movies', null]);
-    expect(session.replyKept.first, isNotNull);
-    expect(session.replyKept.last, isNull);
+    expect(rig.titles.asked.map((q) => q.type), ['tv', 'tv', 'movie', 'movie']);
   });
 
   test('a plain question is sent exactly as typed', () async {
@@ -303,7 +991,7 @@ void main() {
     expect(session.prompts, ['hello']);
   });
 
-  test('both kinds are offered when the kind is open', () async {
+  test('both kinds are searched when the kind is open', () async {
     rig = _Rig(
       suggestions: [
         fakeTitle(11),
@@ -311,64 +999,309 @@ void main() {
       ],
     );
     await rig.ready();
-    await reply('Suggest a movie or a show');
-    final text = rig.runtime.sessions.single.prompts.single;
-    expect(text, contains('- Title 11 (2021)'));
-    expect(text, contains('- Title 21 (2021)'));
-    expect(text, contains('Pick 3 different titles'));
+    await ask('Suggest a movie or a show', searching());
+    final session = rig.runtime.sessions.single;
+    final lines = session.toolResults.single['titles']! as List;
+    expect(lines, hasLength(2));
+    expect(
+      session.toolResults.single['answer_format'],
+      contains(askAiPickLine(3)),
+    );
     expect(rig.titles.asked.map((q) => q.type).toSet(), {'movie', 'tv'});
-  });
-
-  test('the request filters reach the candidate query', () async {
-    rig = _Rig();
-    await rig.ready();
-    await reply('Suggest 3 scary Korean movies from 2010');
-    final q = rig.titles.asked.first;
-    expect(q.genreGroups, [
-      [27],
-    ]);
-    expect(q.language, 'ko');
-    expect(q.yearFrom, 2010);
-    await reply('something shorter');
-    final next = rig.titles.asked.firstWhere((q) => q.maxRuntime == 99);
-    expect(next.maxRuntime, 99);
-    expect(next.language, 'ko');
-    expect(next.genreGroups, [
-      [27],
-    ]);
   });
 
   test('titles named in a reply are not offered again', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 2 movies');
-    await pumpEventQueue();
-    final session = rig.runtime.sessions.single;
-    session.reply!.add(
-      '- **Title 12** (2021) - fine\n- **Title 13** (2021) - ok',
+    await ask(
+      'Suggest 2 movies',
+      searching({}, '- **Title 12** (2021) - fine\n- **Title 13** (2021) - ok'),
     );
-    await session.reply!.close();
-    await work;
-    await reply('another one');
-    final second = session.prompts.last;
-    expect(second, contains('- Title 11 (2021)'));
-    expect(second, isNot(contains('Title 12')));
-    expect(second, isNot(contains('Title 13')));
+    await ask('another one', searching());
+    final second = rig.runtime.sessions.single.toolResults.last;
+    final lines = (second['titles']! as List).join('\n');
+    expect(lines, contains('Title 11** (2021)'));
+    expect(lines, isNot(contains('Title 12')));
+    expect(lines, isNot(contains('Title 13')));
   });
 
-  test('no candidates falls back to asking for real titles', () async {
+  test('no titles found says so to the model', () async {
     rig = _Rig(suggestions: const []);
     await rig.ready();
-    await reply('Suggest 2 movies');
-    final text = rig.runtime.sessions.single.prompts.single;
-    expect(text, isNot(contains('Choose only')));
-    expect(text, contains('Suggest 2 movies.'));
+    await ask('Suggest 2 movies', searching());
+    final result = rig.runtime.sessions.single.toolResults.single;
+    expect(result['found'], 0);
+    expect(result['note'], contains('Nothing in the catalog'));
+    expect(result.containsKey('answer_format'), isFalse);
+    expect(
+      rig.state.messages.last.actions.single.outcome,
+      AiActionOutcome.empty,
+    );
+  });
+
+  test('taste comes before the titles, labelled as not options', () async {
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        liked: [fakeTitle(5, name: 'Heat')],
+      ),
+    );
+    await rig.ready();
+    await ask('Suggest a movie', searching());
+    final keys = rig.runtime.sessions.single.toolResults.single.keys.toList();
+    expect(keys.indexOf('user_taste'), lessThan(keys.indexOf('titles')));
+    expect(keys.last, 'answer_format');
+    final taste =
+        rig.runtime.sessions.single.toolResults.single['user_taste']!
+            as Map<String, Object?>;
+    expect(taste.keys.single, 'already_watched_and_loved_do_not_suggest');
+    expect(taste.values.single, ['Heat']);
+  });
+
+  test('the fallback message puts taste before the list', () async {
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        liked: [fakeTitle(5, name: 'Heat')],
+      ),
+    );
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([const FakeText('Alien')])
+      ..add([const FakeText('**Title 11** (2021) - ok')]);
+    await rig.notifier.send('Suggest a movie');
+    final text = session.prompts.last;
+    expect(
+      text.indexOf('The user already loved these, do not suggest them: Heat.'),
+      isNonNegative,
+    );
+    expect(
+      text.indexOf('do not suggest'),
+      lessThan(text.indexOf('Choose only from this list:')),
+    );
+    expect(text.trimRight(), endsWith(askAiPickLine(5)));
+  });
+
+  test('a reply that ignores the list is asked for again, once', () async {
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        liked: [fakeTitle(5, name: 'Heat')],
+      ),
+    );
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts.add([...searching({}, '- **Heat** (1995) - tense')]);
+    session.scripts.add([const FakeText('- **Title 11** (2021) - fine')]);
+    await rig.notifier.send('Suggest a movie');
+    expect(session.prompts, hasLength(2));
+    final again = session.prompts.last;
+    expect(again, contains('Choose only from this list:'));
+    expect(again, contains('- **Title 11** (2021)'));
+    expect(again, isNot(contains('do not suggest')));
+    expect(session.forgetCalls, 1);
+    expect(session.remembered, [null, 'Suggest a movie']);
+    final message = rig.state.messages.last;
+    expect(message.text, '- **Title 11** (2021) - fine');
+    expect(message.actions.single.note, 'Reply ignored the list, asked again');
+    expect((await lastTurn()).prompt, contains('Choose only from this list:'));
+  });
+
+  test('a reply that names an offered title is not asked again', () async {
+    rig = _Rig();
+    await rig.ready();
+    await ask('Suggest a movie', searching({}, '- **Title 11** (1999) - ok'));
+    expect(rig.runtime.sessions.single.prompts, hasLength(1));
+    expect(rig.state.messages.last.actions.single.note, isNull);
+  });
+
+  test('a wrong year does not hide a title already suggested', () async {
+    rig = _Rig(suggestions: [fakeTitle(11), fakeTitle(12)]);
+    await rig.ready();
+    await ask('Suggest a movie', searching({}, '**Title 11 (2022)** - ok'));
+    await ask('another one', searching({}, 'Title 12 (2021)'));
+    final lines =
+        (rig.runtime.sessions.single.toolResults.last['titles']! as List).join(
+          '\n',
+        );
+    expect(lines, isNot(contains('Title 11')));
+    expect(lines, contains('Title 12'));
+  });
+
+  test('a made-up function name stops the loop and the app searches', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([
+        for (var i = 0; i < 9; i++) const FakeCall('The Pursuit of Happens'),
+      ])
+      ..add([const FakeText('**Title 11** (2021) - ok')]);
+    await rig.notifier.send('Suggest a movie');
+    expect(session.toolResults, hasLength(2));
+    expect(session.prompts, hasLength(2));
+    expect(session.prompts.last, contains('Choose only from this list:'));
+    expect(rig.state.messages.last.text, '**Title 11** (2021) - ok');
+    final action = rig.state.messages.last.actions.last;
+    expect(action.byApp, isTrue);
+    expect(action.note, 'Model did not search');
+  });
+
+  test('the count and the offered titles are what the model got', () async {
+    rig = _Rig(
+      suggestions: [
+        for (var i = 1; i <= 30; i++) fakeTitle(i, name: '${'N' * 300} $i'),
+      ],
+    );
+    await rig.ready();
+    await ask('Suggest 3 movies', searching({}, '${'N' * 300} 1'));
+    final result = rig.runtime.sessions.single.toolResults.single;
+    final found = result['found']! as int;
+    expect(found, lessThan(30));
+    expect(result['titles']! as List, hasLength(found));
+    final message = rig.state.messages.last;
+    expect(message.actions.single.count, found);
+    expect(message.actions.single.titles, hasLength(found));
+    expect(message.candidates, hasLength(found));
+  });
+
+  test('the arguments the model left out are added and noted', () async {
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        people: {'tom hanks'},
+      ),
+    );
+    await rig.ready();
+    await ask(
+      '3 drama movies with Tom Hanks',
+      searching({
+        'genres': ['drama'],
+        'similar_to': 'Tom Hanks Movies',
+        'language': 'chinese',
+      }),
+    );
+    expect(rig.titles.asked.first.person, 'Tom Hanks');
+    expect(rig.titles.asked.first.language, isNull);
+    final action = rig.state.messages.last.actions.single;
+    expect(action.note, 'App added: Tom Hanks');
+    expect(action.byApp, isFalse);
+    expect(action.args['model'], isA<Map<String, Object?>>());
+    expect(action.label, startsWith('Searched:'));
+  });
+
+  test(
+    'the saved prompt shows the instruction the runtime really sent',
+    () async {
+      rig = _Rig();
+      await rig.ready();
+      rig.runtime.sessions.single.instructionSuffix = '\nExample: x';
+      await ask('hello', [const FakeText('Hi')]);
+      expect(
+        (await lastTurn()).prompt,
+        startsWith('$askAiInstruction\nExample: x'),
+      );
+    },
+  );
+
+  test('a search with titles but no reply is asked for again', () async {
+    rig = _Rig();
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([const FakeCall(searchToolName), const FakeLimit()])
+      ..add([const FakeText('**Title 11** (2021) - ok')]);
+    await rig.notifier.send('Suggest a movie');
+    expect(session.prompts, hasLength(2));
+    expect(session.prompts.last, contains('Choose only from this list:'));
+    expect(session.prompts.last, endsWith(askAiPickLine(5)));
+    final message = rig.state.messages.last;
+    expect(message.text, '**Title 11** (2021) - ok');
+    expect(message.actions.single.note, 'Model gave no answer, asked again');
+    expect(message.actions.single.byApp, isFalse);
+  });
+
+  test('an empty search is not asked for again', () async {
+    rig = _Rig(suggestions: const []);
+    await rig.ready();
+    await ask('Suggest a movie', [
+      const FakeCall(searchToolName),
+      const FakeLimit(),
+    ]);
+    expect(rig.runtime.sessions.single.prompts, hasLength(1));
+  });
+
+  test('the model decides how long the list is', () async {
+    rig = _Rig(suggestions: [for (var i = 1; i <= 20; i++) fakeTitle(i)]);
+    await rig.notifier.selectModel('b');
+    await rig.ready();
+    await ask('Suggest 3 movies', searching());
+    final result = rig.runtime.sessions.single.toolResults.single;
+    expect(result['found'], 12);
+    expect(rig.state.messages.last.actions.single.count, 12);
+    expect(result['answer_format'], endsWith(askAiPickLine(3)));
+  });
+
+  test(
+    'the taste profile and the watched title behind a pick are given',
+    () async {
+      rig = _Rig(
+        titles: FakeTitles(
+          const [],
+          suggestions: [fakeTitle(11)],
+          profile: const TasteProfile(
+            movie: KindTaste(
+              titles: 12,
+              genreIds: [28, 12, 878],
+              decades: [2020, 2010],
+            ),
+          ),
+        ),
+      );
+      await rig.ready();
+      await ask('Suggest 3 movies', searching());
+      final result = rig.runtime.sessions.single.toolResults.single;
+      expect(
+        result['user_profile'],
+        'The user mostly watches action, adventure and science fiction movies '
+        'from the 2010s and 2020s.',
+      );
+      final keys = result.keys.toList();
+      expect(keys.indexOf('user_profile'), lessThan(keys.indexOf('titles')));
+    },
+  );
+
+  test('the fallback message holds the profile sentence', () async {
+    rig = _Rig(
+      titles: FakeTitles(
+        const [],
+        suggestions: [fakeTitle(11)],
+        profile: const TasteProfile(
+          movie: KindTaste(titles: 12, genreIds: [27], decades: [1980]),
+        ),
+      ),
+    );
+    await rig.ready();
+    final session = rig.runtime.sessions.single;
+    session.scripts
+      ..add([const FakeText('x')])
+      ..add([const FakeText('**Title 11** (2021) - ok')]);
+    await rig.notifier.send('Suggest a movie');
+    expect(
+      session.prompts.last,
+      contains('The user mostly watches horror movies from the 1980s.'),
+    );
   });
 
   test('stop keeps the partial text and the chat usable', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 5 movies');
+    final work = rig.notifier.send('Tell me about Heat');
     await pumpEventQueue();
     rig.runtime.sessions.single.reply!.add('Par');
     await pumpEventQueue();
@@ -390,7 +1323,7 @@ void main() {
   test('unload during a reply keeps the messages readable', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 5 movies');
+    final work = rig.notifier.send('Tell me about Heat');
     await pumpEventQueue();
     rig.runtime.sessions.single.reply!.add('Half');
     await pumpEventQueue();
@@ -399,7 +1332,10 @@ void main() {
     await work;
     expect(rig.runtime.sessions.single.closed, isTrue);
     expect(rig.state.phase, AskAiPhase.idle);
-    expect(rig.state.messages.map((m) => m.text), ['Suggest 5 movies', 'Half']);
+    expect(rig.state.messages.map((m) => m.text), [
+      'Tell me about Heat',
+      'Half',
+    ]);
     final record = (await rig.records()).single;
     expect(record.turns.single.status, TurnStatus.stopped);
     expect(record.turns.single.reply, 'Half');
@@ -410,7 +1346,7 @@ void main() {
   test('a failed reply keeps the partial text and can be retried', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 5 movies');
+    final work = rig.notifier.send('Tell me about Heat');
     await pumpEventQueue();
     // Closed by the session close.
     // ignore: close_sinks
@@ -427,7 +1363,7 @@ void main() {
     expect(turn.error, 'boom');
     final again = rig.notifier.retry();
     await pumpEventQueue();
-    expect(rig.state.messages.map((m) => m.text), ['Suggest 5 movies']);
+    expect(rig.state.messages.map((m) => m.text), ['Tell me about Heat']);
     rig.runtime.sessions.single.reply!.add('Ok');
     await rig.runtime.sessions.single.reply!.close();
     await again;
@@ -439,7 +1375,7 @@ void main() {
   test('a context limit ends the chat with a note', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 5 movies');
+    final work = rig.notifier.send('Tell me about Heat');
     await pumpEventQueue();
     rig.runtime.sessions.single.reply!.addError(const LlmContextLimit());
     await work;
@@ -511,7 +1447,7 @@ void main() {
   test('switching model stops the reply, then loads a new chat', () async {
     rig = _Rig();
     await rig.ready();
-    final work = rig.notifier.send('Suggest 5 movies');
+    final work = rig.notifier.send('Tell me about Heat');
     await pumpEventQueue();
     rig.runtime.sessions.single.reply!.add('Par');
     await pumpEventQueue();
@@ -597,24 +1533,33 @@ void main() {
     expect(rig.runtime.sessions.single.closed, isTrue);
   });
 
-  test('a suggestion message lists the candidates to choose from', () {
+  test('a suggestion message lists the found titles to choose from', () {
     final text = buildAskAiMessage(
       'Suggest 2 movies',
       kind: AskKind.movie,
       suggestion: true,
-      candidates: const [
-        TitleRef(id: 1, type: 'movie', title: 'Heat', year: 1995),
-        TitleRef(id: 2, type: 'movie', title: 'Alien'),
-      ],
+      found: const SearchResult(
+        lines: ['Heat (1995) | Crime', 'Alien (1979)'],
+        pick: 2,
+        answerFormat: '',
+        liked: ['Se7en'],
+        notes: ['Few titles matched.'],
+      ),
     );
     expect(
       text,
-      'Suggest 2 movies\n\nChoose only from this list:\n- Heat (1995)\n'
-      '- Alien\n\nPick 2 different titles from the list. Write one per '
-      'line, like this: - **Title** (year) - one short reason to watch it, '
-      'about its story or mood.',
+      'Suggest 2 movies\n\n'
+      'The user already loved these, do not suggest them: Se7en.\n'
+      'Few titles matched.\n\n'
+      'Choose only from this list:\n'
+      '- Heat (1995) | Crime\n- Alien (1979)\n\n'
+      '${askAiPickLine(2)}',
     );
     expect(buildAskAiMessage('hi', kind: AskKind.any, suggestion: false), 'hi');
+    expect(
+      buildAskAiMessage('Suggest a movie', kind: 'movie', suggestion: true),
+      contains('Only real, well-known titles.'),
+    );
   });
 
   test('the count is asked, one for another, three for any kind', () {

@@ -38,6 +38,7 @@ class _Phone {
   Future<void> addTurn(
     String uid, {
     String? request,
+    String? actions,
     String mediaType = 'movie',
   }) async {
     final id = await ai
@@ -62,6 +63,7 @@ class _Phone {
             createdAt: _t0,
             mediaType: mediaType,
             request: Value(request),
+            actions: Value(actions),
             prompt: 'p',
             contextTitles: '[]',
             status: 'done',
@@ -178,6 +180,27 @@ void main() {
     expect(data.sessions.single.turns.single.request, isNull);
     await phone.repo.apply(data);
     expect((await phone.turns()).single.request, isNull);
+  });
+
+  test('actions round trip, and an old file imports with null', () async {
+    const actions = '[{"type":"search","args":{"kind":"movie"}}]';
+    final source = newPhone();
+    await source.addTurn('a' * 32, actions: actions);
+    await source.addTurn('b' * 32);
+    final bytes = await encodeBackup(await source.repo.collect());
+    final target = newPhone();
+    await target.repo.apply(await decodeBackup(bytes));
+    expect(
+      (await target.turns()).map((t) => t.actions),
+      unorderedEquals([actions, null]),
+    );
+    expect(await target.snapshot(), await source.snapshot());
+
+    final old = await decodeBackup(_file([_turn()]));
+    expect(old.sessions.single.turns.single.actions, isNull);
+    final phone = newPhone();
+    await phone.repo.apply(old);
+    expect((await phone.turns()).single.actions, isNull);
   });
 
   test('mediaType any is accepted and round-trips', () async {

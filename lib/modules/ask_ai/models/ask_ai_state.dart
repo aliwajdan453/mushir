@@ -48,6 +48,12 @@ abstract class AskAiState with _$AskAiState {
     @Default(<ChatMessage>[]) List<ChatMessage> messages,
     @Default(false) bool chatFull,
 
+    /// Tokens the model's context holds after the last reply; null before one.
+    int? contextUsed,
+
+    /// The model's context size, set with [contextUsed].
+    int? contextWindow,
+
     /// The saved row of the open chat; null until it is written.
     int? sessionId,
 

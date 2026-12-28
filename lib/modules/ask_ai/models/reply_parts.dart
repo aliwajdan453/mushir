@@ -89,26 +89,71 @@ const _wrappers = {
   '“': '”',
   '[': ']',
 };
+final _dash = RegExp(r'^[-–—]\s');
+final _extraStars = RegExp(r'^\*{3,}(?=[^*])');
+final _listNumber = RegExp(r'^\d{1,2}[.)]\s+');
 const _maxTitleChars = 80;
 const _maxBareWords = 8;
+
+/// Where the closing [close] of a title starts; extra marks before it belong
+/// to the title's own emphasis.
+int _closeAt(String body, String open, String close) {
+  if (close.length != 2) return body.indexOf(close, open.length);
+  final first = RegExp('${RegExp.escape(close[0])}{2,}')
+      .allMatches(body, open.length)
+      .firstOrNull;
+  return first == null ? -1 : first.end - 2;
+}
+
+/// [inner] without a list number, quotes or emphasis around the name.
+String _bareTitle(String inner) {
+  var t = inner.trim().replaceFirst(_listNumber, '');
+  for (var again = true; again && t.length > 1;) {
+    again = false;
+    for (final pair in const ['**', '__', '*', '_', '"', '“”']) {
+      final first = pair[0];
+      final last = pair[pair.length - 1];
+      if (pair.length == 2 && first == last) {
+        if (t.startsWith(pair) && t.endsWith(pair) && t.length > 4) {
+          t = t.substring(2, t.length - 2).trim();
+          again = true;
+        }
+      } else if (t.startsWith(first) && t.endsWith(last) && t.length > 2) {
+        t = t.substring(1, t.length - 1).trim();
+        again = true;
+      }
+    }
+  }
+  return t;
+}
 
 /// The title a line names, or null for anything that is not a title line.
 ReplyTitle? parseTitleLine(String line) {
   final marker = _marker.firstMatch(line);
-  final body = line.substring(marker?.end ?? 0).trim();
+  var body = line.substring(marker?.end ?? 0).trim();
+  // Models sometimes write "- - **Title**".
+  if (marker != null) {
+    for (var again = _marker.firstMatch(body); again != null;) {
+      body = body.substring(again.end).trim();
+      again = _marker.firstMatch(body);
+    }
+  }
+  // "****Title**" and "**1. Title**" are one bold title.
+  body = body.replaceFirst(_extraStars, '**');
   if (body.isEmpty) return null;
 
   String? title;
   int? year;
   String rest;
+  var bold = false;
   final open = _wrappers.keys
       .where(body.startsWith)
       .fold<String?>(null, (a, b) => a == null || b.length > a.length ? b : a);
   if (open != null) {
     final close = _wrappers[open]!;
-    final end = body.indexOf(close, open.length);
+    final end = _closeAt(body, open, close);
     if (end <= open.length) return null;
-    var inner = body.substring(open.length, end).trim();
+    var inner = _bareTitle(body.substring(open.length, end));
     rest = body.substring(end + close.length);
     final inside = _trailYear.firstMatch(inner);
     if (inside != null) {
@@ -116,6 +161,7 @@ ReplyTitle? parseTitleLine(String line) {
       year = int.parse(inside[2]!);
     }
     title = inner;
+    bold = open == '**' || open == '__';
   } else {
     if (marker == null) return null;
     final match = _bareYear.firstMatch(body);
@@ -145,13 +191,25 @@ ReplyTitle? parseTitleLine(String line) {
     if (sep == null) return null;
     reason = markdownToPlainText(tail.substring(sep.end));
   }
-  if (marker == null && year == null) return null;
+  if (marker == null &&
+      year == null &&
+      !(bold && reason.isNotEmpty && _dash.hasMatch(tail))) {
+    return null;
+  }
   return ReplyTitle(
     title: title,
     year: year,
     reason: reason,
     hasMarker: marker != null,
   );
+}
+
+final _toolText = RegExp(r'<\/?tool_(?:code|call)', caseSensitive: false);
+
+/// [reply] up to where the model starts to repeat its function list.
+String withoutToolText(String reply) {
+  final at = _toolText.firstMatch(reply)?.start;
+  return at == null ? reply : reply.substring(0, at).trimRight();
 }
 
 /// One plain sentence naming the titles of a suggestion [reply] in order,
@@ -166,7 +224,7 @@ String suggestionSummary(String reply) {
       title.year == null ? title.title : '${title.title} (${title.year})',
     );
   }
-  if (names.isEmpty) return reply;
+  if (names.isEmpty) return withoutToolText(reply);
   final list = names.length == 1
       ? names.single
       : '${names.take(names.length - 1).join(', ')} and ${names.last}';

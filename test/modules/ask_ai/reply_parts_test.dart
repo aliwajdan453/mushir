@@ -52,6 +52,20 @@ void main() {
     expectTitle('1. "Heat"', 'Heat', null, '');
   });
 
+  test('odd bold and numbered shapes still give the title', () {
+    expectTitle('1. **"Shin Godzilla"** - text', 'Shin Godzilla', null, 'text');
+    expectTitle('**1. *The Mask*** - text', 'The Mask', null, 'text');
+    expectTitle('1. ****MobLand** (2025) - text', 'MobLand', 2025, 'text');
+    expectTitle('- **Emma** – text', 'Emma', null, 'text');
+    expectTitle('**Emma** - text', 'Emma', null, 'text');
+    expectTitle(
+      '**The Lost Boys** (1987) - Vampires. (Horror, 97 min)',
+      'The Lost Boys',
+      1987,
+      'Vampires. (Horror, 97 min)',
+    );
+  });
+
   test('prose and other lines are never titles', () {
     for (final line in [
       'Here are some picks for you:',
@@ -134,5 +148,7 @@ void main() {
       'I suggested Heat and Alien (1979).',
     );
     expect(suggestionSummary('No list here.'), 'No list here.');
+    expect(suggestionSummary('Fine. <tool_code>search_catalog: {}'), 'Fine.');
+    expect(withoutToolText('<tool_call>{}'), '');
   });
 }

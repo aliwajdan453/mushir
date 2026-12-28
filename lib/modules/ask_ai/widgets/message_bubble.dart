@@ -8,6 +8,7 @@ import '../../../core/design_system/foundations/app_space.dart';
 import '../../../core/design_system/foundations/app_springs.dart';
 import '../../../core/design_system/foundations/app_text.dart';
 import '../models/chat_message.dart';
+import 'action_line.dart';
 import 'reply_body.dart';
 
 /// One side of the conversation. User bubbles sit right in ink, replies left.
@@ -79,6 +80,7 @@ class ChatMessageView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ActionLines(actions: message.actions),
           if (message.text.isNotEmpty)
             if (message.fromUser)
               MessageBubble(
